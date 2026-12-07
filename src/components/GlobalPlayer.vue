@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   SkipBack,
@@ -21,11 +21,17 @@ import { songs } from '../data/songs'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import Modal from './Modal.vue'
-defineProps({ compact: Boolean, nowPlaying: Boolean })
+const props = defineProps({ compact: Boolean, nowPlaying: Boolean, hideControls: Boolean })
 const route = useRoute()
 const p = usePlayer(),
   m = useMusic(),
   panel = ref('')
+watch(
+  () => props.hideControls,
+  (hidden) => {
+    if (hidden) panel.value = ''
+  },
+)
 const progress = computed(() =>
   p.duration > 0 ? Math.min(100, (p.position / p.duration) * 100) : 0,
 )
@@ -44,7 +50,7 @@ function cycle() {
 </script>
 <template>
   <footer
-    v-if="p.song"
+    v-if="!hideControls && p.song"
     class="dock"
     :class="{ 'queue-dock': compact, 'now-dock': nowPlaying }"
     aria-label="播放控制"
@@ -119,7 +125,7 @@ function cycle() {
     </div>
   </footer>
   <button
-    v-if="compact && p.song"
+    v-if="!hideControls && compact && p.song"
     class="wall-round wall-queue-button"
     aria-label="列表"
     title="列表"
@@ -127,7 +133,7 @@ function cycle() {
   >
     <ListMusic />
   </button>
-  <Modal v-if="panel" :title="panel" @close="panel = ''">
+  <Modal v-if="!hideControls && panel" :title="panel" @close="panel = ''">
     <label>
       音量 {{ Math.round(p.volume * 100) }}%
       <input

@@ -1,16 +1,24 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { SlidersHorizontal, Upload } from 'lucide-vue-next'
+import HomeFloatingDock from '../components/HomeFloatingDock.vue'
+import HomeTopBar from '../components/HomeTopBar.vue'
 import ImportTrack from '../components/ImportTrack.vue'
+import MarqueeCoverWall from '../components/MarqueeCoverWall.vue'
 import Modal from '../components/Modal.vue'
 import TrackWall from '../components/TrackWall.vue'
 import { songs } from '../data/songs'
 import { catalogNotice } from '../data/remote'
+import { usePlayer } from '../stores/music'
 
 const props = defineProps({ local: Boolean })
+const router = useRouter()
+const player = usePlayer()
 const search = inject('search')
 const importing = ref(false)
 const filterOpen = ref(false)
+const wallRevision = ref(0)
 const genre = ref('')
 const order = ref('')
 const catalog = computed(() => songs.filter((song) => song.id.startsWith('local-') === props.local))
@@ -21,46 +29,78 @@ const tracks = computed(() => {
   if (order.value === 'duration') result.sort((a, b) => a.duration - b.duration)
   return result
 })
+const searchTerms = computed(() => search.value.trim().toLowerCase().split(/\s+/).filter(Boolean))
+const matches = computed(() =>
+  catalog.value.filter((song) => {
+    const text = [song.title, song.artist, song.english, song.album, song.genre]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return searchTerms.value.every((term) => text.includes(term))
+  }),
+)
+const playerRoute = { path: '/player', query: { from: '/library' } }
+
+function openTrack(song) {
+  player.select(
+    song.id,
+    (searchTerms.value.length ? matches.value : catalog.value).map((track) => track.id),
+  )
+  router.push(playerRoute)
+}
 </script>
 
 <template>
-  <TrackWall :label="local ? '本地' : '发现'" :tracks="tracks" :view-key="genre + ':' + order">
-    <template #actions>
-      <button
-        v-if="catalog.length"
-        class="icon pill"
-        aria-label="筛选与排序"
-        title="筛选与排序"
-        @click="filterOpen = true"
-      >
-        <SlidersHorizontal />
-      </button>
-      <button v-if="local" class="pill" @click="importing = true">
-        <Upload />
-        导入歌曲
-      </button>
-    </template>
-    <template #empty>
-      <p v-if="!local && catalogNotice" role="status">{{ catalogNotice }}</p>
-      <p v-else>{{ local ? '暂无本地歌曲' : '暂无曲目' }}</p>
-    </template>
-  </TrackWall>
-  <Modal v-if="filterOpen" title="筛选与排序" @close="filterOpen = false">
-    <label v-if="genres.length > 1">
-      风格
-      <select v-model="genre">
-        <option value="">全部</option>
-        <option v-for="name in genres" :key="name">{{ name }}</option>
-      </select>
-    </label>
-    <label>
-      排序
-      <select v-model="order">
-        <option value="">默认</option>
-        <option value="title">曲名</option>
-        <option value="duration">时长</option>
-      </select>
-    </label>
-  </Modal>
-  <ImportTrack v-if="importing" @close="importing = false" @imported="search = ''" />
+  <template v-if="local">
+    <TrackWall label="本地" :tracks="tracks" :view-key="genre + ':' + order">
+      <template #actions>
+        <button
+          v-if="catalog.length"
+          class="icon pill"
+          aria-label="筛选与排序"
+          title="筛选与排序"
+          @click="filterOpen = true"
+        >
+          <SlidersHorizontal />
+        </button>
+        <button class="pill" @click="importing = true">
+          <Upload />
+          导入歌曲
+        </button>
+      </template>
+      <template #empty>
+        <p>暂无本地歌曲</p>
+      </template>
+    </TrackWall>
+    <Modal v-if="filterOpen" title="筛选与排序" @close="filterOpen = false">
+      <label v-if="genres.length > 1">
+        风格
+        <select v-model="genre">
+          <option value="">全部</option>
+          <option v-for="name in genres" :key="name">{{ name }}</option>
+        </select>
+      </label>
+      <label>
+        排序
+        <select v-model="order">
+          <option value="">默认</option>
+          <option value="title">曲名</option>
+          <option value="duration">时长</option>
+        </select>
+      </label>
+    </Modal>
+    <ImportTrack v-if="importing" @close="importing = false" @imported="search = ''" />
+  </template>
+  <section v-else class="home-gallery" aria-label="Soundscape 曲库">
+    <HomeTopBar v-model="search" @reset="wallRevision++" />
+    <MarqueeCoverWall
+      :tracks="catalog"
+      :matches="matches"
+      :searching="searchTerms.length > 0"
+      :shuffle-key="wallRevision"
+      :notice="catalogNotice"
+      @play="openTrack"
+    />
+    <HomeFloatingDock :player-route="playerRoute" />
+  </section>
 </template>

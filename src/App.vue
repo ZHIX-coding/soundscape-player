@@ -1,9 +1,12 @@
 <script setup>
-import { computed, provide, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, provide, reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { AudioLines, PanelsTopLeft, Search, X } from 'lucide-vue-next'
 import GlobalPlayer from './components/GlobalPlayer.vue'
+import HomeFloatingDock from './components/HomeFloatingDock.vue'
 import { useMusic } from './stores/music'
+import './home-gallery.css'
+
 const m = useMusic(),
   route = useRoute(),
   searches = reactive(new Map()),
@@ -12,7 +15,15 @@ const m = useMusic(),
     set: (value) => searches.set(route.path, value),
   }),
   field = ref(null)
+const galleryPaths = ['/library', '/my']
+const isGallery = computed(() => galleryPaths.includes(route.path))
+const fromGallery = ref(false)
+watch(
+  () => route.path,
+  (_, previousPath) => (fromGallery.value = galleryPaths.includes(previousPath)),
+)
 provide('search', search)
+provide('galleryDockInShell', true)
 function hotkey(e) {
   if (
     e.key === '/' &&
@@ -29,7 +40,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', hotkey))
 </script>
 <template>
   <a class="skip-link" href="#main-content" @click.prevent="$refs.main.focus()">跳到主要内容</a>
-  <header v-if="!['/queue', '/player'].includes(route.path)" class="topbar">
+  <header v-if="!isGallery && !['/queue', '/player'].includes(route.path)" class="topbar">
     <div class="top-inner">
       <RouterLink class="brand" to="/library">
         <span class="brand-mark"><AudioLines /></span>
@@ -71,7 +82,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', hotkey))
   <main
     id="main-content"
     ref="main"
-    :class="{ 'wall-main': route.path === '/queue' }"
+    :class="{
+      'wall-main': route.path === '/queue',
+      'home-main': isGallery,
+      'home-route-enter': fromGallery && !isGallery,
+    }"
     tabindex="-1"
   >
     <RouterView :key="route.path" />
@@ -80,7 +95,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', hotkey))
       <RouterLink to="/library">返回曲库</RouterLink>
     </p>
   </main>
-  <GlobalPlayer :compact="route.path === '/queue'" :now-playing="route.path === '/player'" />
+  <HomeFloatingDock
+    v-if="isGallery"
+    in-shell
+    :player-route="{ path: '/player', query: { from: route.path } }"
+  />
+  <GlobalPlayer
+    :compact="route.path === '/queue'"
+    :now-playing="route.path === '/player'"
+    :hide-controls="isGallery"
+  />
   <Transition>
     <div v-if="m.message" class="toast" role="status">{{ m.message }}</div>
   </Transition>
