@@ -1,15 +1,16 @@
 <script setup>
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { LocateFixed } from 'lucide-vue-next'
+import { Play } from 'lucide-vue-next'
 import { useAppearance } from '../stores/appearance'
 import { usePlayer } from '../stores/music'
-import { time } from '../persistence'
 import LyricWords from './LyricWords.vue'
 import OrbitLyrics from './OrbitLyrics.vue'
 import { useLyricClock } from '../useLyricClock'
 
+const props = defineProps({ daylight: Boolean })
 const p = usePlayer()
 const appearance = useAppearance()
+const layout = computed(() => (props.daylight ? 'depth' : appearance.lyrics))
 const lines = ref(null)
 const { lyrics, active, wordIndex, resting, paintWord, motionAllowed } = useLyricClock(lines)
 const lengths = computed(() =>
@@ -22,10 +23,11 @@ const lengths = computed(() =>
   }),
 )
 const browsing = ref(false)
-const staticView = computed(() => appearance.lyrics === 'static' && !browsing.value)
+const focusedIndex = ref(-1)
+const staticView = computed(() => layout.value === 'static' && !browsing.value)
 const showList = computed(() => browsing.value || staticView.value)
-const orbit = computed(() => appearance.lyrics === 'poster' && !browsing.value)
-const single = computed(() => appearance.lyrics === 'single' && !browsing.value)
+const orbit = computed(() => layout.value === 'poster' && !browsing.value)
+const single = computed(() => layout.value === 'single' && !browsing.value)
 const leaving = ref(-1)
 const entering = ref(-1)
 const phraseArrival = ref(-1)
@@ -37,6 +39,7 @@ let scrollTimestamp = 0
 let scrollFrequency = 16
 const lineMotion = ref(280)
 let transitionTimer
+let browseTimer
 
 function clearTransition() {
   clearTimeout(transitionTimer)
@@ -73,15 +76,52 @@ function glide(now) {
   scrollFrame = requestAnimationFrame(glide)
 }
 
+function updateFocusedLine() {
+  const box = lines.value
+  if (!box || !browsing.value) return
+  const center = box.scrollTop + box.clientHeight / 2
+  const buttons = box.children
+  let closest = -1
+  let best = Infinity
+  for (let i = 0; i < buttons.length; i++) {
+    const el = buttons[i]
+    const dist = Math.abs(el.offsetTop + el.offsetHeight / 2 - center)
+    if (dist < best) {
+      best = dist
+      closest = i
+    }
+  }
+  focusedIndex.value = closest
+}
+
+function scheduleResume() {
+  clearTimeout(browseTimer)
+  browseTimer = setTimeout(() => {
+    if (browsing.value) resume()
+  }, 4000)
+}
+
+function onScroll() {
+  if (!browsing.value) return
+  updateFocusedLine()
+  scheduleResume()
+}
+
 function browse() {
-  if (browsing.value) return
+  scheduleResume()
+  if (browsing.value) {
+    updateFocusedLine()
+    return
+  }
   stopScroll()
   clearTransition()
   browsing.value = true
-  nextTick(() => alignLine(false, true))
+  nextTick(updateFocusedLine)
 }
 function resume() {
+  clearTimeout(browseTimer)
   browsing.value = false
+  focusedIndex.value = -1
   nextTick(() => alignLine(true, true))
 }
 defineExpose({ toggleBrowse: () => (browsing.value ? resume() : browse()) })
@@ -128,7 +168,7 @@ function alignLine(smooth = false, recenter = false) {
   }
 
   scrollTarget = target
-  scrollFrequency = appearance.lyrics === 'depth' ? 15 : 18
+  scrollFrequency = layout.value === 'depth' ? 15 : 18
   const next = lyrics.value[active.value + 1]
   const current = lyrics.value[active.value]
   if (next && current && next.start - current.start < 2.15) scrollFrequency += 6
@@ -138,7 +178,7 @@ function alignLine(smooth = false, recenter = false) {
   scrollFrame = requestAnimationFrame(glide)
 }
 watch(
-  [active, () => p.seekVersion, () => appearance.lyrics, () => appearance.reduceMotion],
+  [active, () => p.seekVersion, layout, () => appearance.reduceMotion],
   ([index, seek, mode, reduced], previous) => {
     const recenter = previous?.[1] !== seek || previous?.[2] !== mode || previous?.[3] !== reduced
     const natural = !recenter && index === previous[0] + 1 && p.playing
@@ -170,6 +210,7 @@ watch(lines, (box, old) => {
   nextTick(paintWord)
 })
 onUnmounted(() => {
+  clearTimeout(browseTimer)
   clearTransition()
   stopScroll()
   resize?.disconnect()
@@ -212,6 +253,7 @@ onUnmounted(() => {
           if (!e.shiftKey && !e.ctrlKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) browse()
         }
       "
+      @scroll.passive="onScroll"
       @touchstart.passive="touchStart = $event.touches[0]"
       @touchmove.passive="touchBrowse"
       @keydown="keyboardBrowse"
@@ -222,6 +264,7 @@ onUnmounted(() => {
         type="button"
         :class="{
           now: i === active,
+          'is-focused': browsing && i === focusedIndex,
           'phrase-arrival': i === phraseArrival && !line.words,
           'line-leaving': i === leaving,
           'line-entering': i === entering,
@@ -241,13 +284,11 @@ onUnmounted(() => {
         :aria-label="line.text"
         @click="jump(line.start)"
       >
-        <span v-if="browsing" class="lyric-time" aria-hidden="true">{{ time(line.start) }}</span>
         <LyricWords :line="line" :word-index="wordIndex" :timed="i === active" />
+        <span v-if="browsing && i === focusedIndex" class="lyric-jump-play" aria-hidden="true">
+          <Play />
+        </span>
       </button>
     </div>
-    <button v-if="browsing" class="resume-lyrics" @click="resume">
-      <LocateFixed />
-      回到当前句
-    </button>
   </div>
 </template>

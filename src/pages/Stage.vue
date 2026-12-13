@@ -1,17 +1,10 @@
 <script setup>
-import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import {
-  ChevronLeft,
-  SlidersHorizontal,
-  Maximize2,
-  Minimize2,
-  Music2,
-  Captions,
-} from 'lucide-vue-next'
-import PlaybackBackdrop from '../components/PlaybackBackdrop.vue'
+import { computed, ref, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { ChevronLeft, Music2 } from 'lucide-vue-next'
+import StageAudioBackdrop from '../components/StageAudioBackdrop.vue'
+import { coverPalette, fallbackPalette } from '../soundfield'
 import LyricsPanel from '../components/LyricsPanel.vue'
-import StageSettings from '../components/StageSettings.vue'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import { useAppearance } from '../stores/appearance'
 import { browseOrigin, queueFromPlayer } from '../browseOrigin'
@@ -19,134 +12,77 @@ import { usePlayer } from '../stores/music'
 
 const p = usePlayer()
 const route = useRoute()
-const router = useRouter()
 const backTo = computed(() =>
   route.query.from === '/queue' ? queueFromPlayer(route.query) : browseOrigin(route.query.from),
 )
 const appearance = useAppearance()
-const settingsOpen = ref(false)
-const lyricPanel = ref(null)
-const immersive = ref(false)
-const quiet = ref(false)
-const canSwipe = () => p.queue.length > 1
-let hideTimer
-let nativeScreen = false
-const wakeEvents = ['pointermove', 'pointerdown', 'keydown', 'focusin', 'focusout', 'close']
 
-function wakeControls() {
-  clearTimeout(hideTimer)
-  quiet.value = false
+const canSwipe = () => p.queue.length > 1
+const cover = ref(null)
+const palette = ref(fallbackPalette)
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const systemReduced = ref(motion.matches)
+const reduced = computed(() => appearance.reduceMotion || systemReduced.value)
+const syncMotion = () => (systemReduced.value = motion.matches)
+motion.addEventListener('change', syncMotion)
+onUnmounted(() => motion.removeEventListener('change', syncMotion))
+
+function tilt(event) {
   if (
-    !immersive.value ||
-    !p.playing ||
-    settingsOpen.value ||
-    !matchMedia('(hover: hover) and (pointer: fine)').matches
+    reduced.value ||
+    event.pointerType !== 'mouse' ||
+    !matchMedia('(hover:hover) and (pointer:fine)').matches
   )
     return
-  hideTimer = setTimeout(() => {
-    quiet.value = !document.querySelector(
-      'dialog[open], .now-header :focus-visible, .now-dock :focus-visible',
-    )
-  }, 2500)
+  const rect = event.currentTarget.getBoundingClientRect()
+  const x = (event.clientX - rect.left) / rect.width - 0.5
+  const y = (event.clientY - rect.top) / rect.height - 0.5
+  cover.value.style.setProperty('--tilt', 'rotateX(' + -7 * y + 'deg) rotateY(' + 7 * x + 'deg)')
+  cover.value.style.setProperty('--shine', 50 + x * 70 + '%')
 }
-watch([immersive, () => p.playing, settingsOpen], wakeControls)
-
-async function exitScreen() {
-  immersive.value = false
-  if (document.fullscreenElement) await document.exitFullscreen()
+function resetTilt() {
+  cover.value.style.removeProperty('--tilt')
+  cover.value.style.removeProperty('--shine')
 }
-async function switchScreen() {
-  if (immersive.value) return exitScreen()
-  immersive.value = true
-  try {
-    await document.documentElement.requestFullscreen()
-  } catch {
-    // The viewport-filling layout still works on browsers without native fullscreen.
-  }
-}
-function trackScreen() {
-  if (nativeScreen && !document.fullscreenElement) immersive.value = false
-  nativeScreen = !!document.fullscreenElement
-}
-function escapeScreen(event) {
-  if (event.key === 'Escape' && immersive.value && !document.querySelector('dialog[open]'))
-    exitScreen()
-}
-onMounted(() => {
-  if (p.song && route.query.show === 'concert') {
-    switchScreen()
-    router.replace({ query: { ...route.query, show: undefined } })
-  }
-  document.addEventListener('fullscreenchange', trackScreen)
-  window.addEventListener('keydown', escapeScreen)
-  for (const event of wakeEvents) document.addEventListener(event, wakeControls, true)
-})
-onUnmounted(() => {
-  document.removeEventListener('fullscreenchange', trackScreen)
-  window.removeEventListener('keydown', escapeScreen)
-  for (const event of wakeEvents) document.removeEventListener(event, wakeControls, true)
-  clearTimeout(hideTimer)
-  if (nativeScreen && document.fullscreenElement) document.exitFullscreen().catch(() => {})
-})
 </script>
 
 <template>
   <section
     v-if="p.song"
-    class="now-playing"
+    class="now-playing daylight"
     aria-label="正在播放"
-    :class="{
-      'controls-quiet': quiet && immersive,
-      ['layout-' + appearance.lyrics]: true,
-      'artwork-background': appearance.background !== 'color',
-      'photo-background': appearance.background === 'cover',
-      'reduce-motion': appearance.reduceMotion,
-      'has-lyrics': p.song.lyrics.length || p.song.plainLyrics,
-    }"
+    :class="{ 'reduce-motion': reduced }"
+    :style="{ '--cover-color': palette[0] }"
   >
-    <PlaybackBackdrop
-      :cover="p.song.cover"
-      :mode="appearance.background"
-      :reduce-motion="appearance.reduceMotion"
-    />
-    <header class="now-header">
-      <RouterLink class="now-tool" :to="backTo" aria-label="返回" title="返回">
-        <ChevronLeft />
-      </RouterLink>
-      <div class="now-tools">
-        <button
-          v-if="p.song.lyrics.length"
-          class="now-tool"
-          title="歌词"
-          @click="lyricPanel?.toggleBrowse()"
-        >
-          <Captions />
-          <span>歌词</span>
-        </button>
-        <button class="now-tool" title="显示" @click="settingsOpen = true">
-          <SlidersHorizontal />
-          <span>显示</span>
-        </button>
-        <button class="now-tool" :title="immersive ? '退出全屏' : '全屏'" @click="switchScreen">
-          <Minimize2 v-if="immersive" />
-          <Maximize2 v-else />
-          <span>{{ immersive ? '退出全屏' : '全屏' }}</span>
-        </button>
-      </div>
-    </header>
-    <div
-      v-horizontal-swipe="{ step: p.step, enabled: canSwipe }"
-      class="now-content"
-      :class="{ swipeable: canSwipe() }"
-    >
+    <StageAudioBackdrop :palette="palette" :cover="cover" :reduced="reduced" />
+    <RouterLink class="stage-back" :to="backTo" aria-label="返回">
+      <ChevronLeft aria-hidden="true" />
+      返回
+    </RouterLink>
+    <div v-horizontal-swipe="{ step: p.step, enabled: canSwipe }" class="now-content">
       <div class="now-album">
-        <img :src="p.song.cover" alt="" />
+        <div
+          class="cover-zone"
+          @pointermove="tilt"
+          @pointerleave="resetTilt"
+          @pointercancel="resetTilt"
+        >
+          <div ref="cover" class="stage-cover">
+            <img
+              :src="p.song.cover"
+              alt=""
+              draggable="false"
+              @load="palette = coverPalette($event.target)"
+              @error="palette = fallbackPalette"
+            />
+          </div>
+        </div>
         <div class="now-meta">
           <h1>{{ p.song.title }}</h1>
           <p>{{ p.song.artist }}</p>
         </div>
       </div>
-      <LyricsPanel v-if="p.song.lyrics.length" :key="p.id" ref="lyricPanel" />
+      <LyricsPanel v-if="p.song.lyrics.length" :key="p.id" daylight />
       <div
         v-else-if="p.song.plainLyrics"
         class="plain-lyrics"
@@ -164,5 +100,4 @@ onUnmounted(() => {
     <h1>暂无播放</h1>
     <RouterLink class="solid" to="/library">发现</RouterLink>
   </section>
-  <StageSettings v-if="settingsOpen" @close="settingsOpen = false" />
 </template>

@@ -2,11 +2,12 @@
   box-sizing: border-box;
 }
 :root {
+  --app-font: 'MiSans', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
   color-scheme: dark;
-  font-family: Inter, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  font-family: var(--app-font);
   color: #f1f0f3;
   background: #101115;
-  font-synthesis: none;
+  font-synthesis: weight;
   --muted: #a2a2af;
   --line: #ffffff18;
   --accent: #cbbafa;
@@ -166,37 +167,13 @@ main {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  width: min(100%, 174px);
+  min-height: 34px;
 }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: #e9e4d2;
-  color: #15231f;
-}
-.brand-mark svg {
-  width: 25px;
-  height: 25px;
-  stroke-width: 2.4;
-}
-.brand b {
-  font-size: 23px;
-  letter-spacing: 0.04em;
-}
-.brand i {
-  height: 15px;
-  width: 1px;
-  background: #77717f;
-}
-.brand > span:last-child {
-  font:
-    bold 10px Consolas,
-    monospace;
-  letter-spacing: 0.15em;
-  color: #bbb6c7;
+.brand img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 nav {
   display: flex;
@@ -801,10 +778,6 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 @media (max-width: 920px) {
-  .brand > span:last-child,
-  .brand i {
-    display: none;
-  }
   .top-inner,
   main {
     padding-inline: 22px;
@@ -827,13 +800,6 @@ input[type='range'] {
   .top-inner,
   main {
     padding-inline: 14px;
-  }
-  .brand b {
-    font-size: 21px;
-  }
-  .brand-mark {
-    width: 30px;
-    height: 30px;
   }
   .search {
     grid-row: 1;

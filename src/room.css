@@ -13,7 +13,7 @@
   --line: #eadbca2e;
   color: var(--room-ink);
   background: var(--room-bg);
-  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--app-font);
   scroll-padding: 100px 0 124px;
 }
 
@@ -63,34 +63,9 @@ body {
 }
 .brand {
   justify-self: start;
-  gap: 9px;
 }
-.brand-mark {
-  background: transparent;
-  color: var(--accent);
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-}
-.brand-mark svg {
-  width: 19px;
-  height: 19px;
-}
-.brand > .brand-name:last-child {
-  display: flex;
-  gap: 9px;
-  align-items: baseline;
-  color: var(--room-ink);
-}
-.brand b {
-  font-size: 23px;
-  letter-spacing: 0.045em;
-}
-.brand small {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 450;
+.brand img {
+  filter: brightness(0) invert(1);
 }
 
 .top-inner nav {
@@ -430,17 +405,6 @@ body:has(.exhibition) #app::before {
   }
   .search kbd {
     display: none;
-  }
-  .brand > .brand-name:last-child {
-    gap: 0;
-    flex-direction: column;
-  }
-  .brand b {
-    font-size: 19px;
-    line-height: 1.1;
-  }
-  .brand small {
-    font-size: 10px;
   }
   #main-content {
     padding: 12px 12px 128px;
