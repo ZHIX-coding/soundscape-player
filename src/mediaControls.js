@@ -3,24 +3,14 @@ import { watch } from 'vue'
 const SEEK_STEP = 5
 const VOLUME_STEP = 0.05
 
-function isEditableTarget(target) {
-  return Boolean(
-    target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])'),
-  )
-}
-
-function isInteractiveActivationTarget(target) {
-  return Boolean(target?.closest?.('button, a, summary, [role="button"]'))
-}
-
-function usesHorizontalArrows(target) {
-  return Boolean(
-    target?.closest?.('.cover-wall, .portrait-rail, .space-pan, .wall-viewport, .dock-track'),
-  )
-}
-
-function usesVerticalArrows(target) {
-  return Boolean(target?.closest?.('.cover-wall, .lyrics, .orbit-lyrics, .plain-lyrics'))
+function isTextEntryTarget(target) {
+  if (!target?.closest) return false
+  if (target.closest('textarea, select, [contenteditable]:not([contenteditable="false"])'))
+    return true
+  const input = target.closest('input')
+  if (!input) return false
+  const nonTextTypes = new Set(['range', 'button', 'checkbox', 'radio', 'file', 'submit', 'reset'])
+  return !nonTextTypes.has((input.type || '').toLowerCase())
 }
 
 export function installMediaSession(player) {
@@ -107,22 +97,22 @@ export function installMediaSession(player) {
   }
 }
 
-export function installPlaybackShortcuts({ player, music, route, helpOpen }) {
+export function installPlaybackShortcuts({ player, music, helpOpen }) {
+  let suppressSpaceKeyup = false
+
+  function intercept(event) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   function onKeydown(event) {
-    if (
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey
-    )
-      return
-    if (isEditableTarget(event.target)) return
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+    if (isTextEntryTarget(event.target)) return
 
     if (event.key === '?') {
       const openDialog = document.querySelector('dialog[open]')
       if (!openDialog || helpOpen.value) {
-        event.preventDefault()
+        intercept(event)
         helpOpen.value = !helpOpen.value
       }
       return
@@ -131,8 +121,9 @@ export function installPlaybackShortcuts({ player, music, route, helpOpen }) {
     if (document.querySelector('dialog[open]')) return
 
     if (event.code === 'Space' || event.key === ' ') {
-      if (event.shiftKey || isInteractiveActivationTarget(event.target) || !player.song) return
-      event.preventDefault()
+      if (event.shiftKey || !player.song) return
+      suppressSpaceKeyup = true
+      intercept(event)
       player.toggle()
       return
     }
@@ -140,21 +131,14 @@ export function installPlaybackShortcuts({ player, music, route, helpOpen }) {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       if (!player.song) return
       const direction = event.key === 'ArrowRight' ? 1 : -1
-      if (event.shiftKey) {
-        event.preventDefault()
-        player.step(direction)
-        return
-      }
-      if (usesHorizontalArrows(event.target)) return
-      event.preventDefault()
-      player.seekBy(direction * SEEK_STEP)
+      intercept(event)
+      if (event.shiftKey) player.step(direction)
+      else player.seekBy(direction * SEEK_STEP)
       return
     }
 
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      const onStage = route.path === '/player'
-      if (!event.shiftKey && (!onStage || usesVerticalArrows(event.target))) return
-      event.preventDefault()
+      intercept(event)
       player.adjustVolume((event.key === 'ArrowUp' ? 1 : -1) * VOLUME_STEP)
       return
     }
@@ -163,18 +147,30 @@ export function installPlaybackShortcuts({ player, music, route, helpOpen }) {
     const key = event.key.toLowerCase()
 
     if (key === 'm') {
-      event.preventDefault()
+      intercept(event)
       player.toggleMute()
     } else if (key === 'r') {
-      event.preventDefault()
+      intercept(event)
       player.cycleMode()
     } else if (key === 'l' && player.song) {
-      event.preventDefault()
+      intercept(event)
       music.favorite(player.id)
       music.notify(music.favorites.includes(player.id) ? '已收藏曲目' : '已取消收藏')
     }
   }
 
-  window.addEventListener('keydown', onKeydown)
-  return () => window.removeEventListener('keydown', onKeydown)
+  function onKeyup(event) {
+    if (!suppressSpaceKeyup) return
+    if (event.code === 'Space' || event.key === ' ') {
+      suppressSpaceKeyup = false
+      intercept(event)
+    }
+  }
+
+  window.addEventListener('keydown', onKeydown, true)
+  window.addEventListener('keyup', onKeyup, true)
+  return () => {
+    window.removeEventListener('keydown', onKeydown, true)
+    window.removeEventListener('keyup', onKeyup, true)
+  }
 }

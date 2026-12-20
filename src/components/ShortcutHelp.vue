@@ -10,7 +10,7 @@ const groups = [
       { keys: ['Space'], label: '播放 / 暂停' },
       { keys: ['←', '→'], label: '快退 / 快进 5 秒' },
       { keys: ['Shift', '← / →'], label: '上一首 / 下一首' },
-      { keys: ['Shift', '↑ / ↓'], label: '音量 +5% / -5%（播放页可直接按 ↑ / ↓）' },
+      { keys: ['↑', '↓'], label: '音量 +5% / -5%' },
       { keys: ['M'], label: '静音 / 恢复原音量' },
       { keys: ['R'], label: '切换播放模式（顺序 / 随机 / 单曲循环）' },
       { keys: ['L'], label: '收藏 / 取消收藏当前曲目' },
