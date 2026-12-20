@@ -140,13 +140,15 @@ function alignLine(smooth = false, recenter = false, index) {
 
   // Let upcoming lines settle in sequence without changing measured scroll offsets.
   if (cinema.value && !browsing.value && target > start) {
-    const shift = Math.min(18, (target - start) * 0.17)
-    for (const row of box.querySelectorAll('[data-offset="1"],[data-offset="2"]')) {
+    const shift = Math.min(15, (target - start) * 0.15)
+    for (const row of box.querySelectorAll(
+      '[data-offset="-1"],[data-offset="1"],[data-offset="2"]',
+    )) {
       const depth = Number(row.dataset.offset)
       row.animate(
         [
           { translate: '0 0' },
-          { translate: '0 ' + shift * depth + 'px', offset: 0.32 },
+          { translate: '0 ' + shift * depth + 'px', offset: 0.28 },
           { translate: '0 0' },
         ],
         {
@@ -158,7 +160,7 @@ function alignLine(smooth = false, recenter = false, index) {
                 ((lyrics.value[active.value + 1]?.start ?? Infinity) - p.position) * 650,
               ),
             ) *
-            (0.8 + 0.1 * depth),
+            (0.95 + 0.12 * depth),
           easing: 'ease-out',
         },
       )

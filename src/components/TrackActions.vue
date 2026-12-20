@@ -1,6 +1,6 @@
 <script setup>
 import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Check, ListPlus, Plus, Trash2 } from 'lucide-vue-next'
+import { SkipForward, Check, Heart, ListPlus, Plus, Trash2 } from 'lucide-vue-next'
 import { useMusic, usePlayer } from '../stores/music'
 import Modal from './Modal.vue'
 import PlaylistForm from './PlaylistForm.vue'
@@ -22,6 +22,10 @@ function addTo(id) {
   activeCollection.value = id
   emit('close')
 }
+function next() {
+  player.playNext(props.song.id)
+  emit('close')
+}
 function enqueue() {
   player.enqueue(props.song.id)
   emit('close')
@@ -34,6 +38,18 @@ function remove() {
 
 <template>
   <Modal v-if="!creating" :title="song.title" @close="emit('close')">
+    <button
+      class="menu-item"
+      :aria-pressed="music.favorites.includes(song.id)"
+      @click="music.favorite(song.id)"
+    >
+      <Heart :fill="music.favorites.includes(song.id) ? 'currentColor' : 'none'" />
+      {{ music.favorites.includes(song.id) ? '取消收藏' : '收藏歌曲' }}
+    </button>
+    <button v-if="player.id && player.id !== song.id" class="menu-item" @click="next">
+      <SkipForward />
+      下一首播放
+    </button>
     <button class="menu-item" :disabled="player.queue.includes(song.id)" @click="enqueue">
       <Check v-if="player.queue.includes(song.id)" />
       <ListPlus v-else />

@@ -127,7 +127,7 @@
 .collection-columns,
 .collection-track {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1.35fr) minmax(0, 1fr) 160px 52px;
+  grid-template-columns: 36px minmax(0, 1.35fr) minmax(0, 1fr) 200px 52px;
   align-items: center;
   column-gap: 14px;
   padding-inline: 12px;
@@ -149,7 +149,7 @@
   background: #f0efeb;
 }
 .collection-track.is-current {
-  background: #eff5ff;
+  background: #e9e9e5;
 }
 .collection-track-play {
   display: grid;
@@ -196,7 +196,7 @@
   align-items: end;
   gap: 2px;
   height: 15px;
-  color: var(--home-blue);
+  color: var(--home-control-color);
 }
 
 .collection-track-meter i {
@@ -270,7 +270,7 @@
   font-weight: 650;
 }
 .is-current .collection-track-meta > strong {
-  color: var(--home-blue);
+  color: var(--home-control-color);
 }
 .collection-track-actions,
 .collection-extra {
@@ -391,7 +391,7 @@
 
 .modal.collection-dialog :is(input, textarea):focus {
   outline: none;
-  border-color: var(--home-blue);
+  border-color: var(--home-control-color);
   box-shadow: 0 0 0 3px #2563eb1a;
 }
 
@@ -404,7 +404,7 @@
   margin: 10px auto 0;
   padding: 0 24px;
   border-radius: 999px;
-  background: var(--home-blue);
+  background: var(--home-control-color);
   color: #fff;
   font-size: 14.5px;
   font-weight: 600;

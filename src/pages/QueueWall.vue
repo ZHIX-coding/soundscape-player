@@ -60,6 +60,7 @@ const progress = computed(() =>
 )
 const timeLabel = computed(() => time(player.position) + ' / ' + time(duration.value))
 const favorite = computed(() => music.favorites.includes(player.id))
+const scrollParent = () => viewport.value
 const canSwipe = () => tracks.value.length > 1
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const animations = new Map()
@@ -205,7 +206,7 @@ onBeforeUnmount(() => {
       <div
         v-if="tracks.length"
         ref="grid"
-        v-horizontal-swipe="{ step: player.step, enabled: canSwipe }"
+        v-horizontal-swipe="{ step: player.step, enabled: canSwipe, scrollParent }"
         class="wall-grid"
         :style="{
           '--wall-columns': columns,

@@ -1,11 +1,34 @@
 <script setup>
 import { computed, watch, onMounted, onUnmounted, ref } from 'vue'
-import { PanelsTopLeft, Search, X, SlidersHorizontal } from 'lucide-vue-next'
+import {
+  Compass,
+  Mic2,
+  Library,
+  FolderOpen,
+  PanelsTopLeft,
+  Search,
+  X,
+  SlidersHorizontal,
+} from 'lucide-vue-next'
+import { useSearchHistory } from '../stores/searchHistory'
 import { queueLocation } from '../browseOrigin'
 
 import { useRoute } from 'vue-router'
 import { songs } from '../data/songs'
 const route = useRoute()
+const history = useSearchHistory()
+const historyOpen = ref(false)
+const form = ref(null)
+function submitSearch() {
+  if (route.path === '/library') history.remember(search.value)
+  historyOpen.value = false
+  field.value.blur()
+}
+function recall(text) {
+  search.value = text
+  historyOpen.value = false
+  field.value.blur()
+}
 const genres = computed(() => [
   ...new Set(
     songs
@@ -15,7 +38,13 @@ const genres = computed(() => [
   ),
 ])
 const placeholder = computed(() =>
-  route.path === '/my' ? '搜索当前歌单' : route.path === '/artists' ? '搜索歌手' : '搜索曲名或歌手',
+  route.name === 'artist'
+    ? '搜索该歌手的歌曲'
+    : route.path === '/my'
+      ? '搜索当前歌单'
+      : route.path === '/artists'
+        ? '搜索歌手'
+        : '搜索曲名或歌手',
 )
 const genre = defineModel('genre', { type: String, required: true })
 const order = defineModel('order', { type: String, required: true })
@@ -27,10 +56,12 @@ const open = ref(false)
 watch(
   () => route.path,
   () => {
+    historyOpen.value = false
     open.value = false
   },
 )
 function dismiss(event) {
+  if (!form.value?.contains(event.target)) historyOpen.value = false
   if (open.value && !filters.value?.contains(event.target)) open.value = false
 }
 
@@ -65,6 +96,10 @@ function focusSearch(event) {
   field.value.focus()
 }
 
+function escapeSearch() {
+  historyOpen.value = false
+  clearSearch()
+}
 function clearSearch() {
   search.value = ''
   field.value.focus()
@@ -87,9 +122,12 @@ onUnmounted(() => {
 <template>
   <header class="home-topbar">
     <RouterLink class="home-logo" to="/library" aria-label="Soundscape 首页">
-      <img src="../assets/soundscape-logo.png" width="600" height="160" alt="" />
+      <picture>
+        <source media="(max-width: 860px)" srcset="../assets/soundscape-icon.png" />
+        <img src="../assets/soundscape-logo.png" width="600" height="160" alt="" />
+      </picture>
     </RouterLink>
-    <form class="home-search search-field" role="search" @submit.prevent>
+    <form ref="form" class="home-search search-field" role="search" @submit.prevent="submitSearch">
       <Search aria-hidden="true" />
       <input
         ref="field"
@@ -99,8 +137,27 @@ onUnmounted(() => {
         aria-keyshortcuts="/"
         :placeholder="placeholder"
         autocomplete="off"
-        @keydown.esc.prevent="clearSearch"
+        @focus="historyOpen = true"
+        @input="historyOpen = false"
+        @keydown.esc.prevent="escapeSearch"
       />
+      <div
+        v-if="
+          historyOpen && !open && !search && route.path === '/library' && history.entries.length
+        "
+        class="home-popover search-recent"
+      >
+        <div>
+          <b>最近搜索</b>
+          <button type="button" @click="history.clear">清空</button>
+        </div>
+        <div v-for="text in history.entries" :key="text">
+          <button type="button" @click="recall(text)">{{ text }}</button>
+          <button type="button" :aria-label="'删除搜索记录 ' + text" @click="history.remove(text)">
+            <X :size="15" />
+          </button>
+        </div>
+      </div>
       <button v-if="search" type="button" aria-label="清除搜索" @click="clearSearch">
         <X aria-hidden="true" />
       </button>
@@ -154,12 +211,16 @@ onUnmounted(() => {
       </div>
     </form>
     <nav class="home-topbar-actions" aria-label="主导航">
-      <RouterLink class="home-nav-link" to="/library">发现</RouterLink>
+      <RouterLink class="home-nav-link" to="/library">
+        <Compass aria-hidden="true" />
+        发现
+      </RouterLink>
       <RouterLink
         class="home-nav-link"
         :class="{ 'router-link-active': route.path.startsWith('/artists/') }"
         to="/artists"
       >
+        <Mic2 aria-hidden="true" />
         歌手
       </RouterLink>
       <RouterLink
@@ -167,9 +228,13 @@ onUnmounted(() => {
         :class="{ 'router-link-active': route.path.startsWith('/playlist/') }"
         to="/my"
       >
+        <Library aria-hidden="true" />
         歌单
       </RouterLink>
-      <RouterLink class="home-nav-link" to="/local">本地</RouterLink>
+      <RouterLink class="home-nav-link" to="/local">
+        <FolderOpen aria-hidden="true" />
+        本地
+      </RouterLink>
       <RouterLink
         class="home-nav-icon"
         :to="queueLocation(route.path)"
@@ -177,6 +242,7 @@ onUnmounted(() => {
         title="队列"
       >
         <PanelsTopLeft aria-hidden="true" />
+        <span>队列</span>
       </RouterLink>
     </nav>
   </header>

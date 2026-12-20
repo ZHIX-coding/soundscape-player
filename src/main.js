@@ -1,3 +1,4 @@
+import { installCoverTransition } from './coverTransition'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHashHistory } from 'vue-router'
@@ -22,9 +23,19 @@ import './collection-gallery.css'
 import { restoreImports } from './data/local'
 import { loadRemoteCatalog } from './data/remote'
 import { loadBrowserTestSongs } from './data/songs'
+const scrollPositions = new Map()
 const router = createRouter({
   history: createWebHashHistory(),
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    if (
+      from.path === '/player' ||
+      from.path === '/queue' ||
+      (to.path === '/artists' && from.name === 'artist')
+    )
+      return { top: scrollPositions.get(to.path) ?? 0 }
+    return { top: 0 }
+  },
   routes: [
     { path: '/', redirect: '/library' },
     { path: '/library', component: Library },
@@ -37,6 +48,11 @@ const router = createRouter({
     { path: '/player', component: Stage },
     { path: '/:pathMatch(.*)*', component: { render: () => null } },
   ],
+})
+installCoverTransition(router)
+router.beforeEach((to, from) => {
+  if (from.path !== '/player' && from.path !== '/queue')
+    scrollPositions.set(from.path, window.scrollY)
 })
 loadBrowserTestSongs()
   .then(() =>

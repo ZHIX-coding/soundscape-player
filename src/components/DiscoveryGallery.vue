@@ -1,14 +1,36 @@
 <script setup>
 import { computed, inject, nextTick, ref, watch } from 'vue'
-import { Heart, ListMusic, Layers, MoreHorizontal, Play } from 'lucide-vue-next'
+import { Heart, History, ListMusic, Layers, MoreHorizontal, Play } from 'lucide-vue-next'
 import { useMusic, usePlayer } from '../stores/music'
 import { time } from '../persistence'
+import { songs } from '../data/songs'
+import Modal from './Modal.vue'
 import TrackActions from './TrackActions.vue'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 
+import { useAppearance } from '../stores/appearance'
+const appearance = useAppearance()
+function parallax(event) {
+  const strip = event.currentTarget
+  const moving =
+    event.type === 'pointermove' &&
+    event.pointerType === 'mouse' &&
+    !event.buttons &&
+    !appearance.reduceMotion &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches
+  strip.style.setProperty(
+    '--look-x',
+    moving ? (event.clientX / innerWidth - 0.5) * 24 + 'px' : '0px',
+  )
+  strip.style.setProperty(
+    '--look-y',
+    moving ? (event.clientY / innerHeight - 0.5) * 20 + 'px' : '0px',
+  )
+}
 const props = defineProps({
   matches: { type: Array, required: true },
   searching: Boolean,
+  hasQuery: Boolean,
   heading: { type: String, required: true },
   notice: { type: String, default: '' },
 })
@@ -17,6 +39,15 @@ const music = useMusic()
 const player = usePlayer()
 const view = inject('discovery')
 const selected = ref(null)
+const recentOpen = ref(false)
+const recentSongs = computed(() => {
+  const byId = new Map(songs.map((s) => [s.id, s]))
+  return player.recent.map((id) => byId.get(id)).filter(Boolean)
+})
+function replay(song) {
+  recentOpen.value = false
+  player.select(song.id)
+}
 const count = computed(() => props.matches.length)
 const index = computed(() =>
   Math.max(
@@ -28,8 +59,8 @@ const current = computed(() => props.matches[index.value])
 const listMode = computed(() => props.searching || view.list)
 const cards = computed(() => {
   const n = count.value
-  const start = -Math.min(3, Math.floor((n - 1) / 2))
-  return Array.from({ length: Math.min(n, 7) }, (_, i) => {
+  const start = -Math.min(5, Math.floor((n - 1) / 2))
+  return Array.from({ length: Math.min(n, 11) }, (_, i) => {
     const offset = start + i
     return { song: props.matches[(index.value + offset + n) % n], offset }
   })
@@ -53,7 +84,7 @@ function step(delta) {
 const swipe = { step, enabled: () => count.value > 1, verticalWheel: true }
 function choose(song) {
   view.focus = song.id
-  emit('play', song)
+  emit('play', song, !listMode.value)
 }
 function closeList() {
   view.list = false
@@ -68,6 +99,10 @@ function closeList() {
         <div class="home-results-heading">
           <h1>{{ heading }}</h1>
           <p role="status">{{ count }} 首</p>
+          <button v-if="count" @click="emit('play', matches[0], false, true)">
+            <Play :size="15" />
+            {{ hasQuery ? '播放全部结果' : '播放全部' }}
+          </button>
           <button @click="closeList">
             <Layers :size="16" />
             返回展厅
@@ -101,6 +136,7 @@ function closeList() {
       <section
         v-else-if="current"
         class="home-wall"
+        :class="{ 'reduce-motion': appearance.reduceMotion }"
         aria-label="封面展厅"
         @keydown.left.prevent="keyboardStep($event, -1)"
         @keydown.right.prevent="keyboardStep($event, 1)"
@@ -111,6 +147,10 @@ function closeList() {
             <i />
             {{ count }}
           </span>
+          <button class="recent-open" @click="recentOpen = true">
+            <History :size="17" />
+            最近播放
+          </button>
           <button @click="view.list = true">
             <ListMusic :size="17" />
             全部曲目
@@ -120,7 +160,16 @@ function closeList() {
           v-horizontal-swipe="swipe"
           class="record-strip"
           aria-label="左右滑动或用方向键切换歌曲"
+          @pointermove="parallax"
+          @pointerleave="parallax"
         >
+          <img
+            :key="current.id"
+            class="record-halo"
+            :src="current.cover"
+            draggable="false"
+            alt=""
+          />
           <TransitionGroup name="record">
             <button
               v-for="{ song, offset } in cards"
@@ -139,7 +188,7 @@ function closeList() {
           </TransitionGroup>
         </div>
         <div class="record-caption">
-          <div aria-live="polite">
+          <div :key="current.id" aria-live="polite">
             <h1>{{ current.title }}</h1>
             <p>
               {{ current.artist }}
@@ -163,6 +212,20 @@ function closeList() {
       </section>
       <p v-else class="home-empty home-catalog-empty">{{ notice || '暂无曲目' }}</p>
     </Transition>
+    <Modal v-if="recentOpen" title="最近播放" @close="recentOpen = false">
+      <template #header-actions>
+        <button v-if="recentSongs.length" @click="player.clearRecent">清空记录</button>
+      </template>
+      <p v-if="!recentSongs.length" class="home-empty">还没有播放记录</p>
+      <button v-for="song in recentSongs" :key="song.id" class="recent-row" @click="replay(song)">
+        <img :src="song.cover" alt="" />
+        <span>
+          <b>{{ song.title }}</b>
+          <small>{{ song.artist }}</small>
+        </span>
+        <Play :size="16" />
+      </button>
+    </Modal>
     <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   </div>
 </template>

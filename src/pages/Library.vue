@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, ref, toRefs } from 'vue'
+import { computed, inject, ref, toRefs, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { SlidersHorizontal, Upload } from 'lucide-vue-next'
 import ImportTrack from '../components/ImportTrack.vue'
@@ -8,11 +8,13 @@ import Modal from '../components/Modal.vue'
 import TrackWall from '../components/TrackWall.vue'
 import { songs } from '../data/songs'
 import { catalogNotice } from '../data/remote'
+import { useSearchHistory } from '../stores/searchHistory'
 import { usePlayer } from '../stores/music'
 
 const props = defineProps({ local: Boolean })
 const router = useRouter()
 const player = usePlayer()
+const history = useSearchHistory()
 const search = inject('search')
 const importing = ref(false)
 const filterOpen = ref(false)
@@ -38,6 +40,7 @@ const matches = computed(() =>
     return searchTerms.value.every((term) => text.includes(term))
   }),
 )
+watch([search, genre, order], () => window.scrollTo(0, 0))
 const playerRoute = { path: '/player', query: { from: '/library' } }
 
 function resetFilters() {
@@ -50,20 +53,16 @@ function resetGallery() {
   search.value = ''
 }
 
-function openTrack(song) {
-  if (
-    player.id === song.id &&
-    ((!searchTerms.value.length && !genre.value && !order.value) ||
-      (player.queue.length === matches.value.length &&
-        matches.value.every((s, i) => s.id === player.queue[i])))
-  ) {
-    if (!player.playing) player.toggle()
-  } else
+function openTrack(song, expand = false, all = false) {
+  const searching = searchTerms.value.length > 0
+  if (searching) history.remember(search.value)
+  if (all)
     player.select(
       song.id,
       matches.value.map((track) => track.id),
     )
-  router.push(playerRoute)
+  else player.playFromList(song.id, tracks.value, { preserve: searching, expand })
+  if (expand) router.push(playerRoute)
 }
 </script>
 
@@ -89,7 +88,7 @@ function openTrack(song) {
         <div class="local-start">
           <Upload :size="34" />
           <h2>添加本地音乐</h2>
-          <p>选择音频文件，也可以一起导入封面和歌词。</p>
+          <p>可批量导入歌曲或文件夹，自动匹配同名封面和歌词。</p>
           <button class="pill" @click="importing = true">导入歌曲</button>
         </div>
       </template>
@@ -116,6 +115,7 @@ function openTrack(song) {
   <section v-else class="home-gallery" aria-label="Soundscape 曲库">
     <DiscoveryGallery
       :matches="matches"
+      :has-query="!!searchTerms.length"
       :searching="searchTerms.length > 0 || !!genre || !!order"
       :heading="searchTerms.length ? '搜索结果' : genre || '全部曲目'"
       :notice="catalogNotice"

@@ -1,7 +1,7 @@
 const subscriptions = new WeakMap()
 
 export const vHorizontalSwipe = {
-  mounted(surface, { value: { step, enabled, verticalWheel } }) {
+  mounted(surface, { value: { step, enabled, verticalWheel, scrollParent } }) {
     const controller = new AbortController()
     subscriptions.set(surface, controller)
     const listen = (type, handler, options) => {
@@ -25,7 +25,14 @@ export const vHorizontalSwipe = {
       suppressClick = false
       if (!enabled() || (event.target instanceof HTMLInputElement && event.target.type === 'range'))
         return
-      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: '' }
+      pointer = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        axis: '',
+        pan: event.pointerType === 'mouse' && scrollParent?.(),
+        top: scrollParent?.()?.scrollTop,
+      }
     })
     listen('pointermove', (event) => {
       if (pointer?.id !== event.pointerId) return
@@ -34,11 +41,12 @@ export const vHorizontalSwipe = {
       if (!pointer.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
         suppressClick = true
         pointer.axis = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical'
-        if (pointer.axis === 'horizontal') {
+        if (pointer.axis === 'horizontal' || pointer.pan) {
           surface.setPointerCapture(event.pointerId)
           surface.setAttribute('data-swiping', '')
         }
       }
+      if (pointer.axis === 'vertical' && pointer.pan) pointer.pan.scrollTop = pointer.top - dy
       if (pointer.axis === 'horizontal') {
         surface.style.setProperty('--swipe-x', Math.max(-120, Math.min(120, dx * 0.75)) + 'px')
       }

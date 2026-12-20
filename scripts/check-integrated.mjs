@@ -24,6 +24,7 @@ try {
   await p.locator('.home-wall').waitFor()
   await p.locator('[aria-label="搜索曲库"]').fill('Coldplay')
   await click('.home-result')
+  await click('.home-dock-track')
   await p.waitForFunction(
     () => Number(document.querySelector('[aria-label="播放进度"]')?.value) > 0,
     null,

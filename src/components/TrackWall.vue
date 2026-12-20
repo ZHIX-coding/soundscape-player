@@ -27,12 +27,7 @@ const items = computed(() =>
   ),
 )
 function play(song) {
-  if (player.id === song.id) player.toggle()
-  else
-    player.select(
-      song.id,
-      items.value.map((track) => track.id),
-    )
+  player.playFromList(song.id, props.tracks)
 }
 </script>
 

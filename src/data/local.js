@@ -18,6 +18,8 @@ function materialize(record) {
   const { file, image, ...meta } = record
   return {
     ...meta,
+    fileName: file.name ?? meta.fileName,
+    fileSize: file.size,
     audio: URL.createObjectURL(file),
     cover: image ? URL.createObjectURL(image) : import.meta.env.BASE_URL + 'media/afterglow.webp',
   }
@@ -79,6 +81,8 @@ export async function importSong({ file, image, lrc, title, artist, embedded = {
     id:
       'local-' +
       (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)),
+    fileName: file.name,
+    fileSize: file.size,
     title: title.trim(),
     english: title.trim(),
     artist: artist.trim() || '未知艺术家',

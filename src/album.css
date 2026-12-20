@@ -1,3 +1,19 @@
+.album-flow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+.album-flow.ready {
+  opacity: calc(0.42 + var(--album-brightness) * 0.42);
+  transition-duration: 1s;
+}
+.reduce-motion .album-flow {
+  transition: none;
+}
 .album-frame {
   background: #101012;
 }
@@ -170,17 +186,22 @@
   transform-origin: center;
   text-wrap: balance;
   transition:
-    transform 0.56s var(--scene-ease),
+    transform 0.68s cubic-bezier(0.18, 0.86, 0.24, 1),
     color 0.38s ease;
 }
 .album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='1'] {
-  opacity: 0.52;
-  transition-delay: 55ms;
+  opacity: 0.55;
+  transition-delay: 45ms;
+}
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-offset='-1'] {
+  opacity: 0.32;
+  filter: blur(1.35px);
+  transition-delay: 0s;
 }
 .album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='2'] {
   opacity: 0.28;
   transition-delay: 100ms;
-  filter: blur(1px);
+  filter: blur(2px);
 }
 .album-stage .cinema-words .lyrics-panel:not(.is-browsing) button:is(:hover, :focus-visible) {
   filter: none;
@@ -188,7 +209,8 @@
 }
 .album-stage .cinema-words .word-current {
   position: relative;
-  top: calc(-0.085em * var(--lift, 0));
+  top: calc(-0.105em * var(--lift, 0));
+  filter: drop-shadow(0 0 calc(0.15em * var(--lift, 0)) #fff4);
 }
 .display-groups .background-choices:has(.preview-bg-album) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -256,6 +278,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .album-flow,
   .album-frame::after,
   .album-frame *,
   .album-crossfade-enter-active,
@@ -269,9 +292,9 @@
   --sweep: var(--phrase-progress, 120%);
   background: linear-gradient(
     100deg,
-    #fff calc(var(--sweep) - 19%),
+    #fffaf4 calc(var(--sweep) - 14%),
     white var(--sweep),
-    #ffffffb3 calc(var(--sweep) + 20%)
+    #ffffff94 calc(var(--sweep) + 14%)
   );
   background-clip: text;
   color: transparent;

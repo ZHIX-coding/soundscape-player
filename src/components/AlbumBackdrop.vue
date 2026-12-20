@@ -1,4 +1,5 @@
 <script setup>
+import { createFlow } from '../albumFlow'
 import { ref, watch, onUnmounted } from 'vue'
 
 import { usePlayer } from '../stores/music'
@@ -18,6 +19,42 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', refresh)
 })
 const frame = ref(null)
+const canvas = ref(null)
+const ready = ref(false)
+let flow,
+  bass = 0,
+  elapsed = 0
+onUnmounted(() => flow?.dispose())
+watch(
+  [ready, enabled, () => player.playing, () => appearance.reduceMotion],
+  ([loaded, allowed, playing, reduced], _, cleanup) => {
+    if (!loaded || !allowed || !playing || reduced) return
+    let last = performance.now(),
+      id
+    function tick(now) {
+      if (now - last >= 33) {
+        elapsed += Math.min(now - last, 80) / 1000
+        last = now
+        flow.draw(elapsed, bass)
+      }
+      id = requestAnimationFrame(tick)
+    }
+    id = requestAnimationFrame(tick)
+    cleanup(() => cancelAnimationFrame(id))
+  },
+)
+function paint(image) {
+  if (!canvas.value) return
+  flow ??= createFlow(canvas.value)
+  ready.value = !!flow?.upload(image)
+  if (ready.value) flow.draw(elapsed, bass)
+}
+function restore() {
+  flow?.dispose()
+  flow = null
+  const img = frame.value?.querySelector('img')
+  if (img) paint(img)
+}
 watch(
   [frame, () => player.id, () => player.playing, () => appearance.reduceMotion, enabled],
   ([el, , playing, reduced, allowed], _, cleanup) => {
@@ -29,10 +66,12 @@ watch(
       const sample = reader.read()
       if (!sample) return
       energy += 0.22 * (sample.bass - energy)
+      bass = energy
       el.style.setProperty('--bass-shift', (energy * 9).toFixed(2) + '%')
     }, 120)
     cleanup(() => {
       clearInterval(timer)
+      bass = 0
       reader.dispose()
       el.style.removeProperty('--bass-shift')
     })
@@ -48,14 +87,20 @@ watch(
   () => props.cover,
   async (url, previous, onCleanup) => {
     let current = true
+    let timer
+    ready.value = false
     onCleanup(() => {
+      clearTimeout(timer)
       current = false
     })
     const image = new Image()
     image.src = url
     try {
       await image.decode()
-      if (current) shown.value = url
+      if (current) {
+        shown.value = url
+        timer = setTimeout(() => paint(image), flow ? 300 : 560)
+      }
     } catch {
       if (current) shown.value = ''
     }
@@ -72,4 +117,13 @@ watch(
       </div>
     </div>
   </Transition>
+  <canvas
+    ref="canvas"
+    width="480"
+    height="320"
+    class="album-flow"
+    :class="{ ready }"
+    @webglcontextlost.prevent="ready = false"
+    @webglcontextrestored="restore"
+  />
 </template>

@@ -85,9 +85,22 @@ export const usePlayer = defineStore('player', () => {
   const volume = ref(Math.min(1, Math.max(0, Number.isFinite(old?.volume) ? old.volume : 0.7)))
   const modes = ['顺序播放', '随机播放', '单曲循环']
   const mode = ref(modes.includes(old?.mode) ? old.mode : modes[0])
+  const recent = ref(validIds(read('recentTracks', [])).slice(0, 80))
+  function clearRecent() {
+    recent.value = []
+    save('recentTracks', [])
+  }
+  const previous = Array.isArray(old?.previous)
+    ? old.previous.filter((key) => queue.value.includes(key)).slice(-80)
+    : []
+  let pending = validIds(old?.pending).filter(
+    (key) => queue.value.includes(key) && key !== id.value,
+  )
   const seekVersion = ref(0)
   function persist() {
     save('player', {
+      previous,
+      pending,
       queue: queue.value,
       id: id.value,
       volume: volume.value,
@@ -121,8 +134,12 @@ export const usePlayer = defineStore('player', () => {
     }
   }
   audio.onplaying = () => {
-    if (song.value && !audio.paused && audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)
-      playing.value = true
+    if (!song.value || audio.paused || audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return
+    playing.value = true
+    if (recent.value[0] !== id.value) {
+      recent.value = [id.value, ...recent.value.filter((key) => key !== id.value)].slice(0, 80)
+      save('recentTracks', recent.value)
+    }
   }
   audio.onpause = () => {
     if (!audio.paused) return
@@ -145,11 +162,20 @@ export const usePlayer = defineStore('player', () => {
         music.notify('播放未成功，请再点一次播放或切歌')
     }
   }
-  function select(next, ids) {
+  function select(next, ids, backward = false) {
     if (!catalog.value.has(next)) return
-    if (ids?.length) queue.value = validIds(ids)
+    if (ids?.length) {
+      queue.value = validIds(ids)
+      pending = []
+      previous.length = 0
+    }
+    pending = pending.filter((key) => key !== next)
     if (!queue.value.includes(next)) queue.value.push(next)
     if (id.value !== next) {
+      if (!backward && id.value && queue.value.includes(id.value)) {
+        previous.push(id.value)
+        if (previous.length > 80) previous.shift()
+      }
       id.value = next
       resumeAt = 0
       position.value = 0
@@ -157,6 +183,17 @@ export const usePlayer = defineStore('player', () => {
     }
     persist()
     return play()
+  }
+  function playFromList(key, tracks, { preserve = false, expand = false } = {}) {
+    const ids = tracks.map((track) => track.id)
+    const keep =
+      (preserve && queue.value.length > 0) ||
+      (ids.length === queue.value.length && ids.every((key, i) => key === queue.value[i]))
+    if (keep && key === id.value && playing.value) {
+      if (!expand) toggle()
+      return
+    }
+    return select(key, keep ? undefined : ids)
   }
   function toggle() {
     if (audio.error || audio.paused) play()
@@ -166,6 +203,13 @@ export const usePlayer = defineStore('player', () => {
     const q = queue.value,
       idx = q.indexOf(id.value)
     if (!q.length) return
+    if (delta > 0 && pending.length) return select(pending.shift())
+    if (delta < 0 && mode.value === '随机播放') {
+      while (previous.length) {
+        const prior = previous.pop()
+        if (prior !== id.value && q.includes(prior)) return select(prior, undefined, true)
+      }
+    }
     if (ended && mode.value === '单曲循环') {
       audio.currentTime = 0
       return play()
@@ -176,7 +220,7 @@ export const usePlayer = defineStore('player', () => {
       return
     }
     const offset =
-      mode.value === '随机播放' && q.length > 1
+      delta > 0 && mode.value === '随机播放' && q.length > 1
         ? 1 + Math.floor(Math.random() * (q.length - 1))
         : delta
     const next = q[(idx + offset + q.length) % q.length]
@@ -196,6 +240,8 @@ export const usePlayer = defineStore('player', () => {
   }
   function clearQueue() {
     mediaRevision++
+    pending = []
+    previous.length = 0
     queue.value = []
     id.value = undefined
     playing.value = false
@@ -209,12 +255,27 @@ export const usePlayer = defineStore('player', () => {
     audio.load()
     persist()
   }
+  function playNext(key) {
+    if (!catalog.value.has(key) || key === id.value) return
+    if (!id.value) return select(key)
+    const ids = queue.value.filter((k) => k !== key)
+    ids.splice(ids.indexOf(id.value) + 1, 0, key)
+    queue.value = ids
+    pending = [key, ...pending.filter((k) => k !== key)]
+    persist()
+    music.notify('下一首播放「' + catalog.value.get(key).title + '」')
+  }
   function enqueue(key) {
+    if (!catalog.value.has(key)) return
     if (queue.value.includes(key)) {
       music.notify('这首歌已在队列中')
       return
     }
     queue.value.push(key)
+    if (!id.value) {
+      id.value = key
+      load()
+    }
     music.notify('已加入播放队列')
     persist()
   }
@@ -223,6 +284,7 @@ export const usePlayer = defineStore('player', () => {
       music.notify('请先切换当前曲目')
       return
     }
+    pending = pending.filter((k) => k !== key)
     queue.value = queue.value.filter((x) => x !== key)
     persist()
   }
@@ -234,6 +296,7 @@ export const usePlayer = defineStore('player', () => {
     ids.splice(index, 1)
     ids.splice(next, 0, key)
     queue.value = ids
+    pending = []
     persist()
   }
   watch(
@@ -261,11 +324,15 @@ export const usePlayer = defineStore('player', () => {
     modes,
     seekVersion,
     select,
+    playFromList,
     toggle,
     step,
     seek,
     clearQueue,
     enqueue,
+    playNext,
+    recent,
+    clearRecent,
     remove,
     move,
   }

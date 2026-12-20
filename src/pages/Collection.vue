@@ -5,6 +5,7 @@ import {
   Check,
   Pause,
   ListOrdered,
+  SkipForward,
   ArrowUp,
   ArrowDown,
   Disc3,
@@ -256,6 +257,15 @@ function selectCollection(id) {
             </button>
           </template>
           <template #actions="{ track }">
+            <button
+              v-if="player.id && track.id !== player.id"
+              class="collection-icon"
+              aria-label="下一首播放"
+              title="下一首播放"
+              @click="player.playNext(track.id)"
+            >
+              <SkipForward />
+            </button>
             <button
               type="button"
               class="collection-icon"

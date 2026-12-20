@@ -314,14 +314,36 @@
   container-type: size;
   pointer-events: none;
 }
-.wall-lyrics::after {
+.wall-current:has(.wall-lyric)::before {
   content: '';
   position: absolute;
-  inset: 17% -9% 15% 48%;
-  border: 1px solid #fff3ef35;
-  border-radius: 50%;
-  transform: rotate(-22deg);
-  mask-image: linear-gradient(125deg, transparent, black, transparent);
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(180deg, #0b0a0c99, transparent 35%, transparent 68%, #0b0a0cbb);
+}
+.wall-current:has(.wall-lyric)::after {
+  backdrop-filter: blur(13px) brightness(0.68);
+  mask-image: linear-gradient(180deg, transparent 6%, black 34%, black 69%, transparent 95%);
+  background: linear-gradient(100deg, #12111788, #12111728);
+}
+.wall-grid {
+  user-select: none;
+}
+.wall-grid[data-swiping] * {
+  cursor: grabbing;
+}
+.wall-tile:not(.wall-current) img {
+  filter: saturate(0.76);
+}
+.wall-tile:has(.wall-pick:hover) img {
+  transform: scale(1.045);
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-tile:has(.wall-pick:hover) img {
+    transform: none;
+  }
 }
 .wall-lyric {
   position: absolute;
@@ -330,8 +352,8 @@
   left: 5%;
   width: 84%;
   color: var(--lyric-sung);
-  font-size: clamp(23px, 8.4cqw, 63px);
-  font-weight: 740;
+  font-size: clamp(23px, 7.4cqw, 55px);
+  font-weight: 640;
   line-height: 1.1;
   letter-spacing: -0.034em;
   text-shadow: 0 3px 21px #100d16ba;
@@ -355,7 +377,7 @@
 }
 .wall-lyric[data-slot='-1'] {
   color: #eee3eb;
-  opacity: 0.74;
+  opacity: 0.53;
   transform: translateY(calc(-50% - 19cqh)) scale(0.61);
 }
 .wall-lyric[data-slot='-2'] {

@@ -1,5 +1,7 @@
 <script setup>
-import { ref, shallowRef } from 'vue'
+import { ref, shallowRef, computed } from 'vue'
+import { FolderOpen, Upload } from 'lucide-vue-next'
+import { songs } from '../data/songs'
 import Modal from './Modal.vue'
 import { importSong } from '../data/local'
 import { usePlayer, useMusic } from '../stores/music'
@@ -15,8 +17,104 @@ const p = usePlayer(),
   m = useMusic()
 const embedded = shallowRef({})
 const reading = ref(false)
-async function choose(e) {
-  audio.value = e.target.files[0]
+const queue = ref([])
+const stopping = ref(false)
+const progress = ref(0)
+const report = ref('')
+const inputs = ref(null)
+const directory = ref(null)
+const available = computed(() => queue.value.filter((row) => !row.status))
+function fileKey(file) {
+  return (file.webkitRelativePath || file.name).replace(/\.[^.]+$/, '').toLowerCase()
+}
+function pick({ target }) {
+  choose(target.files)
+  target.value = ''
+}
+function choose(files) {
+  if (busy.value) return
+  const all = Array.from(files)
+  if (!all.length) return
+  const audioFiles = all.filter(
+    (f) => f.type.startsWith('audio/') || /\.(mp3|flac|m4a|wav|ogg|aac|opus)$/i.test(f.name),
+  )
+  const images = new Map(),
+    lyrics = new Map()
+  for (const f of all) {
+    if (/\.lrc$/i.test(f.name)) lyrics.set(fileKey(f), f)
+    if (/\.(png|jpe?g|webp)$/i.test(f.name)) images.set(fileKey(f), f)
+  }
+  const known = new Set(
+    songs.filter((s) => s.id.startsWith('local-')).map((s) => s.fileName + '|' + s.fileSize),
+  )
+  queue.value = audioFiles.map((file) => {
+    const key = file.name + '|' + file.size
+    const duplicate = known.has(key)
+    known.add(key)
+    return {
+      file,
+      image: images.get(fileKey(file)),
+      lrc: lyrics.get(fileKey(file)),
+      status: duplicate ? '重复文件' : '',
+    }
+  })
+  error.value = audioFiles.length ? '' : '没有找到支持的音频文件'
+  progress.value = 0
+  report.value = ''
+  audio.value = null
+  reading.value = false
+  if (queue.value.length === 1 && !queue.value[0].status) {
+    const row = queue.value[0]
+    image.value = row.image
+    lrc.value = row.lrc
+    loadSingle(row.file)
+  }
+}
+async function batch() {
+  if (busy.value) return
+  busy.value = true
+  stopping.value = false
+  const pending = available.value
+  progress.value = 0
+  let success = 0
+  try {
+    for (const row of pending) {
+      if (stopping.value) break
+      const { file } = row
+      try {
+        const { readEmbedded } = await import('../data/embedded')
+        const tags = await readEmbedded(file).catch(() => ({}))
+        const parts = file.name.replace(/\.[^.]+$/, '').split(' - ')
+        const fallback = parts.pop()
+        await importSong({
+          ...row,
+          embedded: tags,
+          title: tags.title || fallback,
+          artist: tags.artist || parts.join(' - '),
+        })
+        row.status = '已导入'
+        success++
+      } catch (e) {
+        row.status = e.message || '导入失败'
+      }
+      progress.value++
+    }
+    if (success) emit('imported')
+    report.value =
+      '已导入 ' +
+      success +
+      ' 首，跳过重复 ' +
+      queue.value.filter((row) => row.status === '重复文件').length +
+      ' 首，失败 ' +
+      (progress.value - success) +
+      ' 首' +
+      (stopping.value ? '，已停止' : '')
+  } finally {
+    busy.value = false
+  }
+}
+async function loadSingle(chosen) {
+  audio.value = chosen
   const file = audio.value
   embedded.value = {}
   reading.value = false
@@ -66,11 +164,59 @@ async function submit() {
 </script>
 <template>
   <Modal title="导入本地歌曲" @close="!busy && emit('close')">
-    <form class="import-form" @submit.prevent="submit">
-      <label>
-        音频文件
-        <input required type="file" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav" @change="choose" />
-      </label>
+    <div class="import-drop" @dragover.prevent @drop.prevent="choose($event.dataTransfer.files)">
+      <input
+        ref="inputs"
+        hidden
+        type="file"
+        multiple
+        accept="audio/*,.mp3,.flac,.m4a,.wav,.ogg,.lrc,.png,.jpg,.jpeg,.webp"
+        @change="pick"
+      />
+      <input ref="directory" hidden type="file" multiple webkitdirectory @change="pick" />
+      <div class="import-buttons">
+        <button type="button" class="solid" :disabled="busy" @click="inputs.click()">
+          <Upload :size="17" />
+          选择文件
+        </button>
+        <button type="button" class="pill" :disabled="busy" @click="directory.click()">
+          <FolderOpen :size="17" />
+          选择文件夹
+        </button>
+      </div>
+      <p>也可拖入多首歌曲，自动匹配同名封面和 LRC 歌词。</p>
+    </div>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <div v-if="queue.length && !audio" class="batch-review">
+      <p role="status">
+        {{
+          report ||
+          (busy
+            ? '已处理 ' + progress + ' 首'
+            : '待导入 ' + available.length + ' 首 · 共选中 ' + queue.length + ' 首')
+        }}
+      </p>
+      <ul>
+        <li v-for="(row, i) in queue" :key="i">
+          <b>{{ row.file.name }}</b>
+          <small>
+            {{
+              row.status ||
+              [row.image ? '封面' : '', row.lrc ? '歌词' : ''].filter(Boolean).join(' · ')
+            }}
+          </small>
+        </li>
+      </ul>
+      <button v-if="busy" class="pill" :disabled="stopping" @click="stopping = true">
+        {{ stopping ? '正在停止' : '停止导入' }}
+      </button>
+      <button v-else-if="available.length" class="solid" :disabled="busy" @click="batch">
+        确认导入
+      </button>
+      <button v-else class="solid" @click="emit('close')">完成</button>
+    </div>
+    <form v-else-if="audio" :key="audio.name" class="import-form" @submit.prevent="submit">
+      <p>{{ audio.name }}</p>
       <label>
         歌名
         <input v-model="title" required maxlength="160" />
@@ -80,11 +226,11 @@ async function submit() {
         <input v-model="artist" placeholder="选填" />
       </label>
       <label>
-        同步歌词（选填）
+        同步歌词（选填） {{ lrc?.name }}
         <input type="file" accept=".lrc" @change="lrc = $event.target.files[0]" />
       </label>
       <label>
-        封面（选填）
+        封面（选填） {{ image?.name }}
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp"
@@ -98,10 +244,67 @@ async function submit() {
             : '只选音频即可。自动读取内置封面和歌词，也可以自行替换。歌曲保存在当前浏览器。'
         }}
       </p>
-      <p v-if="error" role="alert">{{ error }}</p>
+
       <button class="solid" :disabled="busy || reading">
         {{ busy ? '正在导入…' : '导入并播放' }}
       </button>
     </form>
+    <p v-else class="import-hint">音乐仅保存在当前浏览器。文件名和大小均相同的音频会跳过。</p>
   </Modal>
 </template>
+
+<style scoped>
+.import-drop {
+  padding: 26px 12px;
+  text-align: center;
+  border: 1px dashed #c6c6bc;
+  border-radius: 18px;
+  background: #f7f7f4;
+  margin-bottom: 16px;
+}
+.import-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.import-buttons button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 25px;
+}
+.import-drop p,
+.import-hint,
+.batch-review p {
+  font-size: 13px;
+  color: #686864;
+  line-height: 1.6;
+  margin: 12px 0 0;
+}
+.batch-review ul {
+  padding: 0;
+  max-height: 36dvh;
+  overflow: auto;
+}
+.batch-review li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #14141415;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.batch-review small {
+  max-width: 50%;
+  flex: none;
+}
+.import-form {
+  overflow-wrap: anywhere;
+}
+.import-drop input[hidden] {
+  display: none;
+}
+</style>
