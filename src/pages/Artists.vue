@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, ref, watch, nextTick } from 'vue'
+import { computed, inject, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { ArrowLeft, ChevronRight, Play, Pause, Check, Plus, Mic2 } from 'lucide-vue-next'
 import { songs } from '../data/songs'
@@ -14,6 +14,77 @@ import SearchEmpty from '../components/SearchEmpty.vue'
 import { featuredArt } from '../data/artistArt'
 const router = useRouter()
 const rail = ref(null)
+const scrollTrack = ref(null)
+const draggingRail = ref(false)
+const railMetrics = ref({ scrollLeft: 0, scrollWidth: 0, clientWidth: 0 })
+let railResize
+let dragOrigin = null
+
+function updateRailMetrics() {
+  const box = rail.value
+  if (!box) return
+  railMetrics.value = {
+    scrollLeft: box.scrollLeft,
+    scrollWidth: box.scrollWidth,
+    clientWidth: box.clientWidth,
+  }
+}
+
+const hasRailOverflow = computed(
+  () => railMetrics.value.scrollWidth > railMetrics.value.clientWidth + 4,
+)
+const thumbRatio = computed(() =>
+  hasRailOverflow.value
+    ? Math.max(0.14, railMetrics.value.clientWidth / railMetrics.value.scrollWidth)
+    : 1,
+)
+const scrollProgress = computed(() => {
+  const max = railMetrics.value.scrollWidth - railMetrics.value.clientWidth
+  return max > 0 ? Math.min(1, Math.max(0, railMetrics.value.scrollLeft / max)) : 0
+})
+
+function onRailScroll(event) {
+  prefs[railKey.value] = event.target.scrollLeft
+  updateRailMetrics()
+}
+
+function startTrackDrag(event) {
+  if (event.button && event.button !== 0) return
+  const track = scrollTrack.value
+  const box = rail.value
+  if (!track || !box || !hasRailOverflow.value) return
+  event.preventDefault()
+  const rect = track.getBoundingClientRect()
+  const thumbPx = rect.width * thumbRatio.value
+  const usable = Math.max(1, rect.width - thumbPx)
+  const thumbLeft = rect.left + scrollProgress.value * usable
+  const hitThumb = event.clientX >= thumbLeft - 4 && event.clientX <= thumbLeft + thumbPx + 4
+  if (!hitThumb) {
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left - thumbPx / 2) / usable))
+    box.scrollLeft = ratio * (box.scrollWidth - box.clientWidth)
+    prefs[railKey.value] = box.scrollLeft
+    updateRailMetrics()
+  }
+  dragOrigin = { startX: event.clientX, startScroll: box.scrollLeft, usable }
+  draggingRail.value = true
+  track.setPointerCapture?.(event.pointerId)
+}
+
+function moveTrackDrag(event) {
+  if (!draggingRail.value || !dragOrigin || !rail.value) return
+  const box = rail.value
+  const deltaRatio = (event.clientX - dragOrigin.startX) / dragOrigin.usable
+  box.scrollLeft = dragOrigin.startScroll + deltaRatio * (box.scrollWidth - box.clientWidth)
+  prefs[railKey.value] = box.scrollLeft
+  updateRailMetrics()
+}
+
+function stopTrackDrag() {
+  draggingRail.value = false
+  dragOrigin = null
+}
+
+onBeforeUnmount(() => railResize?.disconnect())
 const album = ref('')
 const popular = ref(false)
 const route = useRoute()
@@ -87,14 +158,19 @@ if (!prefs.picks) {
   ]
 }
 const pickNames = prefs.picks
-const personalArtists=computed(()=>[...following.value].reverse().map(name=>artists.value.find(a=>a.name===name)).filter(Boolean))
-const personal=computed(()=>prefs.personal&&personalArtists.value.length>0)
-const railKey=computed(()=>personal.value?'followedRail':'rail')
-function toggleGallery(value){
- prefs.personal=value
+const personalArtists = computed(() =>
+  [...following.value]
+    .reverse()
+    .map((name) => artists.value.find((a) => a.name === name))
+    .filter(Boolean),
+)
+const personal = computed(() => prefs.personal && personalArtists.value.length > 0)
+const railKey = computed(() => (personal.value ? 'followedRail' : 'rail'))
+function toggleGallery(value) {
+  prefs.personal = value
 }
 const picks = computed(() => {
- if(personal.value)return personalArtists.value
+  if (personal.value) return personalArtists.value
   const map = new Map(artists.value.map((a) => [a.name, a]))
   return [...new Set([...pickNames, ...map.keys()])]
     .map((name) => map.get(name))
@@ -103,16 +179,27 @@ const picks = computed(() => {
 })
 watch(
   rail,
-  (box) => {
-    if (box) box.scrollLeft = prefs[railKey.value]
+  (box, old) => {
+    if (old) railResize?.unobserve(old)
+    if (!box) return
+    box.scrollLeft = prefs[railKey.value]
+    if (!railResize && typeof ResizeObserver !== 'undefined') {
+      railResize = new ResizeObserver(updateRailMetrics)
+    }
+    railResize?.observe(box)
+    updateRailMetrics()
   },
   { flush: 'post' },
+)
+watch(
+  () => picks.value.length,
+  () => nextTick(updateRailMetrics),
 )
 onBeforeRouteLeave((to) => {
   if (!to.path.startsWith('/artists')) {
     prefs.picks = null
     prefs.rail = 0
-    prefs.followedRail=0
+    prefs.followedRail = 0
   }
 })
 function step(delta) {
@@ -140,11 +227,15 @@ async function openArtist(event, artist) {
     image.style.viewTransitionName = ''
   })
 }
-const inSpace=computed(()=>route.name==='artist-tracks')
-function openSpace(){
- const go=()=>router.push({name:'artist-tracks',params:{name:detail.value.name}})
- if(!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches) return go()
- document.startViewTransition(async()=>{await go();await nextTick()})
+const inSpace = computed(() => route.name === 'artist-tracks')
+function openSpace() {
+  const go = () => router.push({ name: 'artist-tracks', params: { name: detail.value.name } })
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return go()
+  document.startViewTransition(async () => {
+    await go()
+    await nextTick()
+  })
 }
 const albums = computed(() => {
   const grouped = new Map()
@@ -220,7 +311,7 @@ watch(query, () => {
     </TrackViews>
     <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   </section>
-<section v-else class="artist-page">
+  <section v-else class="artist-page">
     <RouterLink v-if="route.params.name" to="/artists" class="artist-back">
       <ArrowLeft :size="18" />
       全部歌手
@@ -256,14 +347,25 @@ watch(query, () => {
     <template v-if="!route.params.name">
       <section v-if="!query && picks.length" class="artist-feature">
         <div class="gallery-tabs" role="group" aria-label="歌手画廊">
-<button :aria-pressed="!personal" @click="toggleGallery(false)">歌手精选</button>
-<button v-if="personalArtists.length" :aria-pressed="personal" @click="toggleGallery(true)">我关注的</button>
-</div>
+          <button type="button" :aria-pressed="!personal" @click="toggleGallery(false)">
+            歌手精选
+          </button>
+          <button
+            v-if="personalArtists.length"
+            type="button"
+            :aria-pressed="personal"
+            @click="toggleGallery(true)"
+          >
+            我关注的
+            <span class="gallery-tab-count">{{ personalArtists.length }}</span>
+          </button>
+        </div>
         <div
-          ref="rail" :key="railKey"
+          ref="rail"
+          :key="railKey"
           v-horizontal-swipe="{ step, enabled: () => picks.length > 1 }"
           class="portrait-rail"
-          @scroll="prefs[railKey] = $event.target.scrollLeft"
+          @scroll="onRailScroll"
           @keydown.left.prevent="step(-1)"
           @keydown.right.prevent="step(1)"
         >
@@ -280,6 +382,30 @@ watch(query, () => {
               <Play v-else />
             </button>
           </article>
+        </div>
+        <div
+          v-if="hasRailOverflow"
+          ref="scrollTrack"
+          class="rail-scrollbar"
+          :class="{ dragging: draggingRail }"
+          role="scrollbar"
+          aria-label="左右拖动浏览歌手画廊"
+          :aria-valuenow="Math.round(scrollProgress * 100)"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :style="{
+            '--thumb-width': thumbRatio * 100 + '%',
+            '--thumb-left': scrollProgress * (1 - thumbRatio) * 100 + '%',
+          }"
+          @pointerdown="startTrackDrag"
+          @pointermove="moveTrackDrag"
+          @pointerup="stopTrackDrag"
+          @pointercancel="stopTrackDrag"
+          @lostpointercapture="stopTrackDrag"
+        >
+          <div class="rail-scrollbar-track">
+            <span class="rail-scrollbar-thumb"></span>
+          </div>
         </div>
       </section>
       <header class="artist-heading">

@@ -54,6 +54,86 @@
   box-shadow: 0 1px 4px #14141414;
   font-weight: 600;
 }
+.gallery-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  margin: 2px 0 14px;
+  border-radius: 999px;
+  background: #e7e6e1;
+}
+.gallery-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 550;
+  color: #63625c;
+}
+.gallery-tabs button:hover:not([aria-pressed='true']) {
+  color: #1c1c1a;
+  background: #1414140a;
+}
+.gallery-tabs button[aria-pressed='true'] {
+  background: #1c1c1a;
+  color: #fff;
+  font-weight: 650;
+  box-shadow: 0 3px 10px #14141424;
+}
+.gallery-tab-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #14141414;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.gallery-tabs button[aria-pressed='true'] .gallery-tab-count {
+  background: #ffffff29;
+  color: #fff;
+}
+.rail-scrollbar {
+  padding: 10px 0 4px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.rail-scrollbar-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: #e4e3dd;
+  overflow: hidden;
+  transition:
+    height 160ms ease,
+    background 160ms ease;
+}
+.rail-scrollbar:hover .rail-scrollbar-track,
+.rail-scrollbar.dragging .rail-scrollbar-track {
+  height: 10px;
+  background: #dad9d2;
+}
+.rail-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--thumb-left, 0%);
+  width: var(--thumb-width, 25%);
+  border-radius: inherit;
+  background: #7d7c75;
+  cursor: grab;
+  transition: background 160ms ease;
+}
+.rail-scrollbar:hover .rail-scrollbar-thumb,
+.rail-scrollbar.dragging .rail-scrollbar-thumb {
+  background: #242422;
+}
+.rail-scrollbar.dragging,
+.rail-scrollbar.dragging .rail-scrollbar-thumb {
+  cursor: grabbing;
+}
 
 .artist-heading,
 .artist-tabs,
