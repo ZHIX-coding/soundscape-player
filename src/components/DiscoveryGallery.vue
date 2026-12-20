@@ -22,6 +22,17 @@ const player = usePlayer()
 const view = inject('discovery')
 const selected = ref(null)
 const recentOpen = ref(false)
+const confirmingClearHistory = ref(false)
+
+function closeHistoryModal() {
+  recentOpen.value = false
+  confirmingClearHistory.value = false
+}
+
+function confirmClearHistory() {
+  player.clearRecent()
+  confirmingClearHistory.value = false
+}
 const hasListenHistory = computed(
   () =>
     player.recent.some((id) => songs.some((s) => s.id === id)) ||
@@ -121,9 +132,24 @@ function closeList() {
       </div>
     </section>
 
-    <Modal v-if="recentOpen" title="听歌记录与统计" @close="recentOpen = false">
+    <Modal v-if="recentOpen" title="听歌记录与统计" @close="closeHistoryModal">
       <template #header-actions>
-        <button v-if="hasListenHistory" @click="player.clearRecent">清空记录</button>
+        <template v-if="hasListenHistory && confirmingClearHistory">
+          <button type="button" class="history-action" @click="confirmingClearHistory = false">
+            取消
+          </button>
+          <button type="button" class="history-action danger" @click="confirmClearHistory">
+            确认清空
+          </button>
+        </template>
+        <button
+          v-else-if="hasListenHistory"
+          type="button"
+          class="history-action"
+          @click="confirmingClearHistory = true"
+        >
+          清空记录
+        </button>
       </template>
       <ListeningStats @play="replay" />
     </Modal>
@@ -160,6 +186,17 @@ function closeList() {
   font-style: normal;
   font-size: 12px;
   opacity: 0.72;
+}
+.history-action {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: #5f5e58;
+  background: #f2f1ec;
+}
+.history-action:hover {
+  background: #e6e5de;
+  color: #181817;
 }
 @media (max-width: 940px) {
   .wall-shortcuts {
