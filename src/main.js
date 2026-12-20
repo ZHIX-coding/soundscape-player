@@ -1,3 +1,4 @@
+import { installHints } from './hints'
 import { installCoverTransition } from './coverTransition'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -7,6 +8,7 @@ import Library from './pages/Library.vue'
 import Collection from './pages/Collection.vue'
 import Playlist from './pages/Playlist.vue'
 import Stage from './pages/Stage.vue'
+import Local from './pages/Local.vue'
 import Artists from './pages/Artists.vue'
 import QueueWall from './pages/QueueWall.vue'
 import './style.css'
@@ -18,9 +20,10 @@ import './orbit.css'
 import './covers.css'
 import './cinema.css'
 import './album.css'
+import './management.css'
 import './home-gallery.css'
 import './collection-gallery.css'
-import { restoreImports } from './data/local'
+import { restoreImports, restoreEdits } from './data/local'
 import { loadRemoteCatalog } from './data/remote'
 import { loadBrowserTestSongs } from './data/songs'
 import { syncUserData } from './persistence'
@@ -32,6 +35,7 @@ const router = createRouter({
     if (
       from.path === '/player' ||
       from.path === '/queue' ||
+      (to.path === '/library' && from.query.via === 'search') ||
       (to.path === '/artists' && from.name === 'artist') ||
       (to.name === 'artist' && from.name === 'artist-tracks')
     )
@@ -41,7 +45,7 @@ const router = createRouter({
   routes: [
     { path: '/', redirect: '/library' },
     { path: '/library', component: Library },
-    { path: '/local', component: Library, props: { local: true } },
+    { path: '/local', component: Local },
     { path: '/my', component: Collection },
     { path: '/my/:id', name: 'collection', component: Collection },
     { path: '/artists', component: Artists },
@@ -70,6 +74,8 @@ loadBrowserTestSongs()
         ),
     ]),
   )
+  .then(() => restoreEdits().catch(() => console.warn('歌曲修改记录暂不可用')))
   .then(() => {
+    installHints()
     createApp(App).use(createPinia()).use(router).mount('#app')
   })

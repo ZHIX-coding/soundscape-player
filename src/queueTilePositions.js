@@ -56,7 +56,7 @@ export function queueTilePositions(tracks, currentId, columns, visibleRows) {
     return { gridColumn: `${col + 1} / span ${width}`, gridRow: `${row + 1} / span ${height}` }
   })
   const repeats = []
-  if (!tracks.length) return { positions, repeats }
+  if (!tracks.length) return { positions, repeats, rows: 0 }
 
   // Scan complete rows nearest to the feature first, then the two ends.
   const center = currentRow + 1
@@ -90,5 +90,5 @@ export function queueTilePositions(tracks, currentId, columns, visibleRows) {
     const track = tracks[(current + index + 1) % tracks.length]
     repeats.push({ row, col, cover: track.cover })
   }
-  return { positions, repeats }
+  return { positions, repeats, rows: occupied.length }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import FavoriteButton from './FavoriteButton.vue'
 import { Disc3, Ellipsis } from 'lucide-vue-next'
 import { time } from '../persistence'
 
@@ -8,8 +8,7 @@ defineProps({
   currentId: { type: String, default: '' },
   playing: Boolean,
 })
-const emit = defineEmits(['play'])
-const expandedId = ref(null)
+const emit = defineEmits(['play', 'more'])
 </script>
 
 <template>
@@ -27,7 +26,6 @@ const expandedId = ref(null)
       class="collection-track"
       data-track-row
       :class="{ 'is-current': track.id === currentId }"
-      @keydown.esc="expandedId = null"
     >
       <button
         type="button"
@@ -64,24 +62,18 @@ const expandedId = ref(null)
         </span>
       </button>
       <div class="collection-track-actions">
-        <slot name="heart" :track="track"></slot>
+        <FavoriteButton class="collection-icon collection-heart" :song="track" />
         <button
           type="button"
           class="collection-icon collection-more"
-          aria-label="更多操作"
-          :aria-expanded="expandedId === track.id"
-          @click="expandedId = expandedId === track.id ? null : track.id"
+          :aria-label="track.title + ' 更多操作'" data-hint
+          aria-haspopup="dialog"
+          @click="emit('more', track)"
         >
           <Ellipsis aria-hidden="true" />
         </button>
       </div>
-      <div
-        class="collection-extra"
-        :class="{ 'is-open': expandedId === track.id }"
-        @click="expandedId = null"
-      >
-        <slot name="actions" :track="track"></slot>
-      </div>
+
       <time class="collection-track-duration" :datetime="'PT' + Math.floor(track.duration) + 'S'">
         {{ time(track.duration).padStart(5, '0') }}
       </time>

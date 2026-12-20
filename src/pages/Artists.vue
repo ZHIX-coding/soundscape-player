@@ -85,8 +85,8 @@ function stopTrackDrag() {
 }
 
 onBeforeUnmount(() => railResize?.disconnect())
+
 const album = ref('')
-const popular = ref(false)
 const route = useRoute()
 const music = useMusic()
 const player = usePlayer()
@@ -100,6 +100,10 @@ function follow(name) {
   if (prefs.followed) prefs.letter = ''
   if (following.value.has(name)) following.value.delete(name)
   else following.value.add(name)
+  if (!following.value.size) {
+    prefs.personal = false
+    prefs.followedRail = 0
+  }
   if (!save('followedArtists', [...following.value])) music.notify('关注仅在本次浏览中生效')
 }
 const collator = new Intl.Collator('zh-CN-u-co-pinyin', { sensitivity: 'base' })
@@ -152,7 +156,7 @@ const available = computed(
 // Keep the strip stable while a play or follow updates the listening history.
 if (!prefs.picks) {
   const recent = player.recent.map((id) => songs.find((t) => t.id === id)?.artist).filter(Boolean)
-  prefs.hasRecent = recent.length > 0
+
   prefs.picks = [
     ...new Set([...recent.slice(0, 5), ...following.value, ...Object.keys(featuredArt)]),
   ]
@@ -229,7 +233,8 @@ async function openArtist(event, artist) {
 }
 const inSpace = computed(() => route.name === 'artist-tracks')
 function openSpace() {
-  const go = () => router.push({ name: 'artist-tracks', params: { name: detail.value.name } })
+  const go = () =>
+    router.push({ name: 'artist-tracks', query: route.query, params: { name: detail.value.name } })
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
     return go()
   document.startViewTransition(async () => {
@@ -247,6 +252,16 @@ const albums = computed(() => {
   }
   return [...grouped.values()]
 })
+const popular = computed(() => prefs.ranks.has(route.params.name))
+function togglePopular() {
+  const name = detail.value.name
+  if (popular.value) prefs.ranks.delete(name)
+  else
+    prefs.ranks.set(
+      name,
+      new Map(detail.value.tracks.map((t) => [t.id, player.listenCounts[t.id] || 0])),
+    )
+}
 const hasPlays = computed(() => detail.value?.tracks.some((t) => player.listenCounts[t.id]))
 const visible = computed(() => {
   const tracks =
@@ -255,8 +270,8 @@ const visible = computed(() => {
         (!album.value || album.value === (t.album || t.cover)) &&
         [t.title, t.english, t.album].join(' ').toLowerCase().includes(query.value),
     ) ?? []
-  if (popular.value)
-    tracks.sort((a, b) => (player.listenCounts[b.id] || 0) - (player.listenCounts[a.id] || 0))
+  const ranks = prefs.ranks.get(route.params.name)
+  if (ranks) tracks.sort((a, b) => (ranks.get(b.id) || 0) - (ranks.get(a.id) || 0))
   return tracks
 })
 const selection = computed(() => detail.value && { ...detail.value, tracks: visible.value })
@@ -312,7 +327,7 @@ watch(query, () => {
     <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   </section>
   <section v-else class="artist-page">
-    <RouterLink v-if="route.params.name" to="/artists" class="artist-back">
+    <RouterLink v-if="route.params.name" to="/artists" class="artist-back" data-page-back>
       <ArrowLeft :size="18" />
       全部歌手
     </RouterLink>
@@ -474,10 +489,10 @@ watch(query, () => {
           <small>{{ visible.length }}</small>
         </h2>
         <button v-if="album" @click="album = ''">显示全部</button>
-        <button v-if="hasPlays" :aria-pressed="popular" @click="popular = !popular">
+        <button v-if="hasPlays" :aria-pressed="popular" @click="togglePopular">
           {{ popular ? '恢复原序' : '常听优先' }}
         </button>
-        <button v-if="!inSpace" class="see-tracks" @click="openSpace">
+        <button v-if="!query && !album" class="see-tracks" @click="openSpace">
           查看全部
           <ChevronRight :size="16" />
         </button>
@@ -512,4 +527,4 @@ watch(query, () => {
     </template>
   </section>
 </template>
-<style scoped src="../artists.css"></style>
+<style src="../artists.css"></style>

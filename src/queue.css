@@ -115,21 +115,24 @@
 .wall-viewport:focus-visible {
   outline-offset: -3px;
 }
+.wall-cycles {
+  display: flex;
+  flex-direction: column;
+  overflow-anchor: none;
+}
 .wall-grid {
+  flex: none;
   --wall-feature: min(68cqh, 46vw, 610px);
-  width: calc(100% * var(--zoom));
-  --wall-row-height: calc((var(--wall-feature) * var(--zoom) - 2 * var(--wall-gap)) / 3);
+  width: 118%;
+  --wall-row-height: calc((var(--wall-feature) * 1.18 - 2 * var(--wall-gap)) / 3);
   --wall-row-step: calc(var(--wall-row-height) + var(--wall-gap));
   --wall-col-step: calc((100% + var(--wall-gap)) / var(--wall-columns));
-  --wall-end-space: max(
-    calc((100cqh - var(--wall-feature) + var(--wall-controls-space) * 1px) / 2 + 1px),
-    calc(var(--wall-edge-rows) * var(--wall-row-step))
-  );
+  --wall-end-space: 0px;
   display: grid;
   grid-template-columns: repeat(var(--wall-columns), minmax(0, 1fr));
   grid-auto-rows: var(--wall-row-height);
   gap: var(--wall-gap);
-  padding-block: var(--wall-end-space);
+  padding-bottom: var(--wall-gap);
   position: relative;
   isolation: isolate;
 }
@@ -263,7 +266,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.wall-current {
+.wall-featured {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -273,10 +276,10 @@
   padding: 0 clamp(14px, 2.4vw, 35px) 5px;
   min-height: 0;
 }
-.wall-current img {
+.wall-featured img {
   opacity: 1;
 }
-.wall-current::after {
+.wall-featured::after {
   background:
     radial-gradient(ellipse at 31% 52%, #140f19af, #140f1933 53%, transparent 73%),
     linear-gradient(0deg, #140f19ed 0%, transparent 28%, transparent 72%, #140f198c);
@@ -310,7 +313,7 @@
   container-type: size;
   pointer-events: none;
 }
-.wall-current:has(.wall-lyric)::before {
+.wall-featured:has(.wall-lyric)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -318,7 +321,7 @@
   z-index: -1;
   background: linear-gradient(180deg, #0b0a0c99, transparent 35%, transparent 68%, #0b0a0cbb);
 }
-.wall-current:has(.wall-lyric)::after {
+.wall-featured:has(.wall-lyric)::after {
   backdrop-filter: blur(13px) brightness(0.68);
   mask-image: linear-gradient(180deg, transparent 6%, black 34%, black 69%, transparent 95%);
   background: linear-gradient(100deg, #12111788, #12111728);
@@ -329,7 +332,7 @@
 .wall-grid[data-swiping] * {
   cursor: grabbing;
 }
-.wall-tile:not(.wall-current) img {
+.wall-tile:not(.wall-featured) img {
   filter: saturate(0.76);
 }
 .wall-tile:has(.wall-pick:hover) img {
@@ -540,7 +543,7 @@
   }
 }
 @media (max-height: 615px) {
-  .wall-current {
+  .wall-featured {
     padding: 0 13px 3px;
   }
   .wall-current-title {
@@ -581,8 +584,10 @@
   }
   .wall-grid {
     --wall-feature: min(65cqh, 90vw);
+    width: 100%;
+    --wall-row-height: calc((var(--wall-feature) - 2 * var(--wall-gap)) / 3);
   }
-  .wall-current {
+  .wall-featured {
     margin-inline: 0;
   }
   .wall-tile-label {

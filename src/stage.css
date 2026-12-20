@@ -110,14 +110,23 @@ body:has(.now-playing) {
   padding: 0 12px;
   border-radius: 24px;
   color: var(--now-ink);
-  background: #14121642;
-  border: 1px solid #f4f1ed18;
+  background: transparent;
+  border: 0;
+  opacity: 0.8;
+  transition:
+    opacity 0.18s,
+    background 0.18s;
   font-size: 13px;
   white-space: nowrap;
 }
+.now-tool:is(:hover, :focus-visible, [aria-pressed='true']),
+details[open] .now-tool {
+  opacity: 1;
+  background: #fff1;
+}
 .now-tool svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   flex: none;
 }
 .now-playing :focus-visible,
@@ -129,8 +138,8 @@ body:has(.now-playing.controls-quiet) .dock.now-dock {
   opacity: 0;
   pointer-events: none;
 }
-.now-playing.controls-quiet .now-header:focus-within,
-body:has(.now-playing.controls-quiet) .dock.now-dock:focus-within {
+.now-playing.controls-quiet .now-header:has(:focus-visible),
+body:has(.now-playing.controls-quiet) .dock.now-dock:has(:focus-visible) {
   opacity: 1;
   pointer-events: auto;
 }
@@ -210,10 +219,10 @@ body:has(.now-playing.controls-quiet) .dock.now-dock:focus-within {
 }
 .lyrics {
   --lyric-anchor: 45;
-  --lyric-sung: #fff4e4;
-  --lyric-waiting: #cbbfc9;
-  --lyric-near: #cec2cc;
-  --lyric-far: #ab9eab;
+  --lyric-sung: #fff;
+  --lyric-waiting: #ffffffe0;
+  --lyric-near: #ffffffab;
+  --lyric-far: #fffc;
   --lyric-size: clamp(27px, 7.6cqw, 51px);
   --lyric-medium: clamp(25px, 6.4cqw, 44px);
   --lyric-long: clamp(23px, 5.4cqw, 37px);
@@ -307,51 +316,92 @@ body:has(.now-playing.controls-quiet) .dock.now-dock:focus-within {
 .lyric-list .lyrics button:not(.now) {
   color: var(--lyric-far);
 }
-.lyric-time {
-  flex: 0 0 38px;
-  font:
-    12px 'Segoe UI',
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-  color: var(--now-muted);
-  letter-spacing: 0;
-}
 .lyrics-panel.is-browsing {
-  border: 1px solid #e3cdc133;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #211920f5, #19141df0);
+  --browse-footer: 42px;
+  --browse-row: clamp(44px, 10cqh, 66px);
 }
 .is-browsing .lyrics {
-  --browse-height: max(0px, calc(100cqh - 54px));
-  height: var(--browse-height);
-  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 8px), transparent);
-  padding-block: 12px 26px;
-  padding-inline: clamp(8px, 3%, 20px);
-  scroll-padding-block: 12px;
+  height: calc(100% - var(--browse-footer));
+  margin-inline: auto;
+  max-width: 790px;
+  overflow-anchor: none;
+  scrollbar-width: none;
+  padding: clamp(16px, 8cqh, 56px) 6px;
+  mask-image: linear-gradient(transparent, #000 12%, #000 87%, transparent);
+  user-select: none;
+  cursor: grab;
 }
-.is-browsing .lyrics button:not(.now),
-.is-browsing .lyric-time {
-  color: #d8cbd5;
+.is-browsing .lyrics.dragging,
+.is-browsing .lyrics.dragging button {
+  cursor: grabbing;
+}
+.lyrics-panel.is-browsing .lyrics button[data-length] {
+  display: grid;
+
+  grid-template-columns: clamp(43px, 10cqw, 62px) minmax(0, 1fr);
+  gap: clamp(12px, 3cqw, 24px);
+  align-items: first baseline;
+  min-height: var(--browse-row);
+  padding: 10px 2px;
+  font-size: clamp(18px, 4.25cqw, 30px);
+  font-weight: 520;
+  line-height: 1.38;
+  text-align: left;
+  color: rgb(255 255 255 / 0.65);
+  text-shadow: 0 1px 9px #100a162b;
+  transition: color 0.18s ease;
+}
+.is-browsing .lyrics button .lyric-text {
+  color: inherit;
+}
+.lyric-time {
+  font:
+    500 clamp(12px, 2.4cqw, 14px)/1.4 system-ui,
+    sans-serif;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  opacity: 0.76;
+}
+.lyrics-panel.is-browsing .lyrics button[data-length].now {
+  color: white;
+  font-weight: 700;
+}
+.is-browsing .lyrics .now .lyric-time {
+  opacity: 1;
+  font-weight: 650;
 }
 .is-browsing .lyrics button:focus-visible {
   outline-offset: -2px;
 }
+@media (hover: hover) {
+  .lyrics-panel.is-browsing .lyrics:not(.dragging) button[data-length]:hover {
+    color: white;
+  }
+  .is-browsing .lyrics button:hover .lyric-time {
+    opacity: 1;
+  }
+}
 .resume-lyrics {
   position: absolute;
-  bottom: 7px;
-  right: 8px;
+  bottom: 0;
+  right: 0;
   display: inline-flex;
-  gap: 6px;
   align-items: center;
-  padding: 0 13px;
-  min-height: 44px;
-  border: 1px solid #f4f1ed29;
-  background: #211c22ed;
-  border-radius: 24px;
+  gap: 7px;
+  height: var(--browse-footer);
+  padding: 0 8px;
   font-size: 13px;
+  color: #fff;
+  text-shadow: 0 1px 8px #0005;
 }
 .resume-lyrics svg {
   width: 16px;
+}
+@media (max-height: 450px) {
+  .lyrics-panel.is-browsing {
+    --browse-footer: 32px;
+  }
 }
 .appearance-field .toggle-group button {
   min-height: 44px;
@@ -469,7 +519,7 @@ body:has(.now-playing.reduce-motion) .now-dock {
   }
   .dock.now-dock {
     display: grid;
-    grid-template-columns: minmax(28px, 1fr) minmax(0, 4fr) minmax(28px, 1fr);
+    grid-template-columns: minmax(40px, 1fr) minmax(134px, 4fr) minmax(80px, 1fr);
     grid-template-areas: 'elapsed progress duration' 'settings transport actions';
     gap: 0 8px;
     padding: 4px 10px 7px;
@@ -496,6 +546,9 @@ body:has(.now-playing.reduce-motion) .now-dock {
   .dock.now-dock .actions {
     grid-area: actions;
     justify-self: end;
+  }
+  .dock.now-dock .actions .icon {
+    width: 40px;
   }
   .dock.now-dock .mobile-playback-settings {
     display: grid;

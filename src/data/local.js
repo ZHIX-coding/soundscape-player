@@ -4,9 +4,21 @@ let opened
 function database() {
   if (!opened)
     opened = new Promise((resolve, reject) => {
-      const request = indexedDB.open('soundscape-media', 1)
-      request.onupgradeneeded = () => request.result.createObjectStore('tracks', { keyPath: 'id' })
-      request.onsuccess = () => resolve(request.result)
+      const request = indexedDB.open('soundscape-media', 2)
+      request.onupgradeneeded = () => {
+        for (const store of ['tracks', 'edits'])
+          if (!request.result.objectStoreNames.contains(store))
+            request.result.createObjectStore(store, { keyPath: 'id' })
+      }
+      request.onblocked = () => reject(new Error('请关闭其他旧版播放器标签页，再刷新页面。'))
+      request.onsuccess = () => {
+        const db = request.result
+        db.onversionchange = () => {
+          db.close()
+          opened = undefined
+        }
+        resolve(db)
+      }
       request.onerror = () => reject(request.error)
     }).catch((error) => {
       opened = undefined
@@ -78,6 +90,7 @@ export async function importSong({ file, image, lrc, title, artist, embedded = {
     bitmap.close()
   }
   const record = {
+    importedAt: Date.now(),
     id:
       'local-' +
       (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)),
@@ -104,4 +117,91 @@ export async function importSong({ file, image, lrc, title, artist, embedded = {
   const song = materialize(record)
   songs.unshift(song)
   return song
+}
+
+const originals = new Map()
+const changes = new Map()
+
+function applyEdit(id, patch) {
+  const index = songs.findIndex((t) => t.id === id)
+  if (index < 0) return
+  const old = songs[index]
+  const source = originals.get(id) || old
+  if (old.cover !== source.cover && old.cover.startsWith('blob:')) URL.revokeObjectURL(old.cover)
+  if (!patch) {
+    songs[index] = source
+    originals.delete(id)
+    changes.delete(id)
+    return
+  }
+  originals.set(id, source)
+  changes.set(id, patch)
+  const { image, lyrics } = patch
+  if (!image && !lyrics) return
+  const next = { ...source, edited: true }
+  if (lyrics) {
+    next.lyrics = lyrics
+    next.plainLyrics = ''
+  }
+  if (image) next.cover = URL.createObjectURL(image)
+  songs[index] = next
+}
+
+export async function restoreEdits() {
+  const db = await database()
+  const patches = await new Promise((resolve, reject) => {
+    const req = db.transaction('edits').objectStore('edits').getAll()
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  for (const patch of patches) applyEdit(patch.id, patch)
+}
+
+async function writeBatch(stores, write) {
+  const db = await database()
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, 'readwrite')
+    tx.oncomplete = resolve
+    tx.onabort = () => reject(new Error('未能保存，请检查浏览器存储空间。'))
+    try {
+      write(tx)
+    } catch (error) {
+      tx.abort()
+      reject(error)
+    }
+  })
+}
+
+export async function editSongs(ids, fields) {
+  const updates = ids.map((id) => [id, fields ? { ...changes.get(id), ...fields, id } : null])
+  await writeBatch(['edits'], (tx) => {
+    const store = tx.objectStore('edits')
+    for (const [id, patch] of updates)
+      if (patch) store.put(patch)
+      else store.delete(id)
+  })
+  for (const [id, patch] of updates) applyEdit(id, patch)
+}
+
+export async function deleteImports(ids, player) {
+  if (!ids.length || ids.some((id) => !id.startsWith('local-')))
+    throw new Error('只能移除本地导入的歌曲')
+  await writeBatch(['tracks', 'edits'], (tx) => {
+    for (const id of ids) {
+      tx.objectStore('tracks').delete(id)
+      tx.objectStore('edits').delete(id)
+    }
+  })
+  player.forgetImports(ids)
+  const removed = new Set(ids)
+  for (let i = songs.length - 1; i >= 0; i--) {
+    const song = songs[i]
+    if (!removed.has(song.id)) continue
+    songs.splice(i, 1)
+    for (const url of new Set([song.audio, song.cover, originals.get(song.id)?.cover])) {
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
+    }
+    changes.delete(song.id)
+    originals.delete(song.id)
+  }
 }

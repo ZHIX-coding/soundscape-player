@@ -1,30 +1,76 @@
 <script setup>
 import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { List, LayoutGrid, Ellipsis, AudioLines, ChevronLeft, Search, Play } from 'lucide-vue-next'
+import {
+  List,
+  LayoutGrid,
+  Ellipsis,
+  AudioLines,
+  ChevronLeft,
+  Search,
+  Play,
+  Pause,
+} from 'lucide-vue-next'
 import { usePlayer } from '../stores/music'
+import BatchManager from './BatchManager.vue'
+import { ListChecks } from 'lucide-vue-next'
 import TrackActions from './TrackActions.vue'
 const props = defineProps({
   tracks: { type: Array, required: true },
   memoryKey: { type: String, required: true },
+  compactGallery: Boolean,
+  inlineSearch: Boolean,
+  artistArt: { type: String, default: '' },
   removable: Boolean,
+  playInContext: { type: Function, default: null },
   tools: Boolean,
   backLabel: { type: String, default: '返回展厅' },
   playLabel: { type: String, default: '播放全部' },
 })
 const emit = defineEmits(['play', 'remove', 'back', 'all', 'tools'])
 const focusSearch = inject('focusSearch')
+const managing = ref(false)
 const player = usePlayer()
 const memory = inject('trackViews')
-if (!memory.has(props.memoryKey)) memory.set(props.memoryKey, { space: true, x: null })
+if (!memory.has(props.memoryKey))
+  memory.set(props.memoryKey, { space: !props.inlineSearch, x: null })
 const state = memory.get(props.memoryKey)
 const root = ref(null),
   box = ref(null),
   menu = ref(null),
   center = ref(null)
 const width = ref(window.innerWidth)
+const compact = computed(() => !!props.artistArt || props.compactGallery)
 const columns = computed(() =>
-  Math.min(props.tracks.length, width.value < 600 || props.tracks.length <= 8 ? 3 : 5),
+  compact.value && props.tracks.length <= 5
+    ? props.tracks.length
+    : Math.min(props.tracks.length, width.value < 600 || props.tracks.length <= 8 ? 3 : 5),
 )
+// Keep complete staggered rows on either side of the visible sequence.
+const looping = computed(
+  () =>
+    (props.memoryKey === 'library' || props.memoryKey.startsWith('list-')) &&
+    props.tracks.length > 1,
+)
+const offset = ref(state.offset ?? 0)
+const bufferRows = 2 * Math.ceil(innerHeight / 360) + 4
+const cards = computed(() => {
+  const n = props.tracks.length
+  if (!looping.value) return props.tracks
+  const count = (Math.ceil(n / columns.value) + bufferRows * 2) * columns.value
+  return Array.from({ length: count }, (_, i) => props.tracks[(i + offset.value) % n])
+})
+function wrapRows(el) {
+  if (!looping.value || !points.length) return
+  const stride = (points[columns.value * bufferRows].y - points[0].y) / bufferRows
+  if (stride <= 0) return
+  const top = -el.getBoundingClientRect().top
+  const bottom = el.clientHeight - innerHeight - top
+  const rows = top < stride ? bufferRows : bottom < stride ? -bufferRows : 0
+  if (!rows) return
+  const n = props.tracks.length
+  state.offset = offset.value = (((offset.value - rows * columns.value) % n) + n) % n
+  window.scrollBy({ top: rows * stride, behavior: 'instant' })
+}
 let frame,
   observer,
   points = [],
@@ -43,7 +89,11 @@ function measure() {
   }))
   const firstRow = points.slice(0, columns.value)
   if (!firstRow.length) return
-  el.scrollLeft = state.x ?? (firstRow[0].x + firstRow.at(-1).x - el.clientWidth) / 2
+  el.scrollLeft =
+    state.x ??
+    (compact.value && props.tracks.length <= 5
+      ? firstRow[Math.floor((firstRow.length - 1) / 2)].x - el.clientWidth / 2
+      : (firstRow[0].x + firstRow.at(-1).x - el.clientWidth) / 2)
   update()
 }
 function schedule() {
@@ -53,6 +103,7 @@ function update() {
   frame = 0
   const el = box.value
   if (!el) return
+  wrapRows(el)
   const bounds = el.getBoundingClientRect()
   if (bounds.top > innerHeight || bounds.bottom < 0) return
   const x = el.scrollLeft + el.clientWidth / 2
@@ -74,10 +125,26 @@ function update() {
     p.node.style.setProperty('--y', compress(dy, Math.max(280, innerHeight * 0.54)) + 'px')
     if (d < best) {
       best = d
-      nearest = i
+      nearest = (i + (looping.value ? offset.value : 0)) % props.tracks.length
     }
   }
   if (best < Infinity) center.value = props.tracks[nearest]?.cover
+}
+function wheel(event) {
+  if (
+    !compact.value ||
+    props.tracks.length < 2 ||
+    props.tracks.length > 5 ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+  )
+    return
+  const el = event.currentTarget
+  if (el.scrollHeight > innerHeight + 2) return
+  event.preventDefault()
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientWidth : 1
+  el.scrollLeft += event.deltaY * unit
 }
 function scroll() {
   if (!box.value) return
@@ -90,15 +157,18 @@ function start(e) {
   if (e.button !== 0) return
   blocked = false
   if (e.pointerType === 'mouse')
-    drag = { id: e.pointerId, x: e.clientX, left: box.value.scrollLeft }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.value.scrollLeft }
 }
 function move(e) {
   if (!drag || drag.id !== e.pointerId || !e.buttons) return
   const dx = e.clientX - drag.x
-  if (Math.abs(dx) < 5 && !blocked) return
+  const dy = e.clientY - drag.y
+  if (Math.hypot(dx, dy) < 5 && !blocked) return
   blocked = true
   box.value.setPointerCapture(e.pointerId)
   box.value.scrollLeft = drag.left - dx
+  window.scrollBy({ top: -dy, behavior: 'instant' })
+  drag.y = e.clientY
 }
 function suppress(e) {
   if (blocked && e.detail) {
@@ -128,33 +198,32 @@ async function switchTo(space) {
   state.space = space
   await nextTick()
   measure()
-  if (target == null || (nearTop && props.tracks.length <= columns.value * 2 && space)) return
+  if (
+    target == null ||
+    (nearTop && !looping.value && props.tracks.length <= columns.value * 2 && space)
+  )
+    return
   if (nearTop && !space) {
     window.scrollTo(0, 0)
     return
   }
-  const node = root.value.querySelectorAll('[data-track-row]')[target]
+  const n = props.tracks.length
+  const first = bufferRows * columns.value
+  const index =
+    space && looping.value ? first + ((((target - offset.value - first) % n) + n) % n) : target
+  const node = root.value.querySelectorAll('[data-track-row]')[index]
   if (!node) return
   if (space) {
     box.value.scrollLeft = node.offsetLeft + (node.offsetWidth - box.value.clientWidth) / 2
     state.x = box.value.scrollLeft
   }
-  if (nearTop && target < columns.value) {
+  if (nearTop && target < columns.value && !looping.value) {
     update()
     return
   }
   const rect = node.getBoundingClientRect()
   window.scrollBy(0, rect.top + rect.height / 2 - innerHeight / 2)
   update()
-}
-function escape(e) {
-  if (
-    e.key === 'Escape' &&
-    !e.defaultPrevented &&
-    !document.querySelector('dialog[open]') &&
-    !e.target.closest('input, form, textarea')
-  )
-    emit('back')
 }
 function resize() {
   if (width.value !== innerWidth) state.x = null
@@ -164,6 +233,7 @@ function resize() {
 watch(
   [box, () => props.tracks],
   () => {
+    if (box.value && window.scrollY === 0) state.offset = offset.value = 0
     points = []
     nearest = undefined
     nextTick(measure)
@@ -171,14 +241,13 @@ watch(
   { flush: 'post' },
 )
 onMounted(() => {
-  window.addEventListener('keydown', escape)
+  if (box.value && window.scrollY === 0) state.offset = offset.value = 0
   observer = new ResizeObserver(resize)
   observer.observe(root.value)
   window.addEventListener('scroll', schedule, { passive: true })
   window.addEventListener('resize', resize)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', escape)
   observer.disconnect()
   cancelAnimationFrame(frame)
   window.removeEventListener('scroll', schedule)
@@ -188,35 +257,46 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="track-views">
     <div class="floating-tools">
-      <button :aria-label="backLabel" :title="backLabel" @click="emit('back')">
+      <button data-page-back :aria-label="backLabel" data-hint @click="emit('back')">
         <ChevronLeft :size="23" />
       </button>
       <div>
-        <button v-if="tools" title="歌单操作" aria-label="歌单操作" @click="emit('tools')">
+        <slot name="actions" />
+        <button v-if="!inlineSearch" data-hint aria-label="批量管理" @click="managing = true">
+          <ListChecks :size="20" />
+        </button>
+        <button v-if="tools" data-hint aria-label="歌单操作" @click="emit('tools')">
           <Ellipsis :size="20" />
         </button>
-        <button aria-label="搜索" title="搜索" @click="focusSearch"><Search :size="19" /></button>
-        <button :aria-label="playLabel" :title="playLabel" @click="emit('all')">
-          <Play :size="18" fill="currentColor" />
+        <button v-if="!inlineSearch" aria-label="搜索" data-hint @click="focusSearch">
+          <Search :size="19" />
         </button>
-        <button v-if="state.space" aria-label="列表视图" title="列表视图" @click="switchTo(false)">
+        <button :aria-label="playLabel" data-hint @click="emit('all')">
+          <Pause v-if="playLabel === '暂停播放'" :size="18" fill="currentColor" />
+          <Play v-else :size="18" fill="currentColor" />
+        </button>
+        <button v-if="state.space" aria-label="列表视图" data-hint @click="switchTo(false)">
           <List :size="21" />
         </button>
-        <button v-else title="空间视图" aria-label="空间视图" @click="switchTo(true)">
+        <button v-else-if="!inlineSearch" data-hint aria-label="空间视图" @click="switchTo(true)">
           <LayoutGrid :size="19" />
         </button>
       </div>
     </div>
-    <slot v-if="!state.space" />
+    <slot v-if="!state.space" :more="(song) => (menu = song)" />
     <div
       v-else
       class="space-field"
       :class="{
-        short: tracks.length <= columns,
-        pair: tracks.length > columns && tracks.length <= columns * 2,
+        artist: !!artistArt,
+        compact,
+        solo: tracks.length === 1,
+        short: !looping && tracks.length <= columns,
+        pair: !looping && tracks.length > columns && tracks.length <= columns * 2,
       }"
     >
       <div class="aura">
+        <img v-if="artistArt" class="artist-tone" :src="artistArt" alt="" />
         <Transition name="tint">
           <img v-if="center" :key="center" :src="center" alt="" />
         </Transition>
@@ -227,6 +307,7 @@ onBeforeUnmount(() => {
         tabindex="0"
         aria-label="空间曲目"
         :style="{ '--cols': columns }"
+        @wheel="wheel"
         @scroll.passive="scroll"
         @pointerdown="start"
         @pointermove="move"
@@ -237,8 +318,8 @@ onBeforeUnmount(() => {
       >
         <div class="space-grid">
           <article
-            v-for="(song, i) in tracks"
-            :key="song.id"
+            v-for="(song, i) in cards"
+            :key="looping ? i : song.id"
             data-track-row
             :class="{
               odd: columns > 1 && Math.floor(i / columns) % 2,
@@ -252,19 +333,27 @@ onBeforeUnmount(() => {
             >
               <img :src="song.cover" loading="lazy" alt="" />
               <b>{{ song.title }}</b>
-              <small>{{ song.artist }}</small>
+              <small v-if="!artistArt">{{ song.artist }}</small>
               <AudioLines v-if="player.id === song.id && player.playing" :size="18" />
             </button>
-            <button class="space-more" :aria-label="song.title + ' 更多操作'" @click="menu = song">
+            <button
+              class="space-more"
+              data-hint
+              aria-haspopup="dialog"
+              :aria-label="song.title + ' 更多操作'"
+              @click="menu = song"
+            >
               <Ellipsis :size="18" />
             </button>
           </article>
         </div>
       </div>
     </div>
+    <BatchManager v-if="managing" :tracks="tracks" @close="managing = false" />
     <TrackActions
       v-if="menu"
       :song="menu"
+      :play-in-context="playInContext"
       :removable="removable"
       @close="menu = null"
       @remove="$emit('remove', $event)"
@@ -289,7 +378,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 8px;
 }
-.floating-tools button {
+.floating-tools :deep(button) {
   display: grid;
   place-items: center;
   width: 44px;
@@ -300,7 +389,7 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(20px);
   border-radius: 50%;
 }
-.floating-tools button:hover {
+.floating-tools :deep(button):hover {
   background: #383436;
 }
 .space-field {
@@ -487,6 +576,31 @@ onBeforeUnmount(() => {
   .space-pan {
     --size: min(62vw, 260px);
     --gap: 8px;
+  }
+}
+
+.aura img.artist-tone {
+  view-transition-name: artist-photo;
+  opacity: 0.52;
+  filter: blur(52px) saturate(1.18);
+}
+.artist .aura img:not(.artist-tone) {
+  opacity: 0.36;
+  mask-image: radial-gradient(ellipse, black, transparent 72%);
+}
+.compact.short .space-pan {
+  --size: min(34vw, 50dvh, 440px);
+}
+.compact.short .space-grid {
+  padding-inline: calc(50% - var(--size) / 2);
+}
+.compact.solo .space-pan {
+  --size: min(68vw, 55dvh, 500px);
+  cursor: default;
+}
+@media (max-width: 700px) {
+  .compact.short .space-pan {
+    --size: min(68vw, 46dvh);
   }
 }
 </style>

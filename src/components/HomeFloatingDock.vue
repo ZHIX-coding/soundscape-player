@@ -1,7 +1,6 @@
 <script setup>
 import { computed, inject, ref, watch } from 'vue'
 import {
-  Heart,
   Keyboard,
   Music2,
   Pause,
@@ -13,11 +12,12 @@ import {
   VolumeX,
   PanelsTopLeft,
 } from 'lucide-vue-next'
+import FavoriteButton from './FavoriteButton.vue'
 import { queueLocation } from '../browseOrigin'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
-import { useMusic, usePlayer } from '../stores/music'
+import { usePlayer } from '../stores/music'
 
 const props = defineProps({
   playerRoute: { type: Object, required: true },
@@ -48,11 +48,9 @@ watch(volumeOpen, (open, _, onCleanup) => {
   })
 })
 
-const music = useMusic()
 const player = usePlayer()
 const openShortcuts = inject('openShortcuts', () => {})
 const volumePercent = computed(() => Math.round(player.volume * 100))
-const favorite = computed(() => music.favorites.includes(player.id))
 const duration = computed(() => (Number.isFinite(player.duration) ? player.duration : 0))
 const progress = computed(() =>
   duration.value > 0 ? Math.min(100, (player.position / duration.value) * 100) : 0,
@@ -135,26 +133,11 @@ function clearSeekHover() {
       </button>
     </div>
     <div class="home-dock-actions">
-      <button
-        type="button"
-        class="home-icon home-dock-heart"
-        aria-label="收藏当前曲目"
-        title="喜欢"
-        :aria-pressed="favorite"
-        :disabled="!player.song"
-        @click="music.favorite(player.id)"
-      >
-        <Heart aria-hidden="true" />
-      </button>
-      <button class="home-icon" aria-label="队列列表" title="播放列表" @click="emit('queue')">
+      <FavoriteButton class="home-icon home-dock-heart" current :song="player.song" />
+      <button class="home-icon" aria-label="队列列表" data-hint @click="emit('queue')">
         <ListMusic />
       </button>
-      <RouterLink
-        class="home-icon"
-        :to="queueLocation(origin)"
-        aria-label="队列拼贴"
-        title="队列拼贴"
-      >
+      <RouterLink class="home-icon" :to="queueLocation(origin)" aria-label="队列拼贴" data-hint>
         <PanelsTopLeft aria-hidden="true" />
       </RouterLink>
       <div ref="volumeBox" class="home-volume" @keydown.esc.prevent="closeVolume">
@@ -163,7 +146,7 @@ function clearSeekHover() {
           type="button"
           class="home-icon"
           aria-label="音量"
-          title="音量"
+          data-hint
           :aria-expanded="volumeOpen"
           @click="volumeOpen = !volumeOpen"
         >
@@ -195,8 +178,8 @@ function clearSeekHover() {
       <button
         type="button"
         class="home-icon home-shortcut-trigger"
-        aria-label="快捷键"
-        title="快捷键 (?)"
+        aria-label="快捷键 (?)"
+        data-hint
         @click="openShortcuts"
       >
         <Keyboard aria-hidden="true" />

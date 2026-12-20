@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
+import { onMounted, onBeforeUnmount, computed, provide, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { read, save } from './persistence'
 import HomeTopBar from './components/HomeTopBar.vue'
@@ -34,12 +34,13 @@ provide(
     rail: 0,
     followedRail: 0,
     personal: false,
+    ranks: new Map(),
     picks: null,
-    hasRecent: false,
     followed: false,
     byCount: false,
   }),
 )
+provide('localView', reactive({ order: 'recent', space: true, top: 0 }))
 provide('discovery', reactive({ paused: false, list: false }))
 const activeCollection = ref(read('activeCollection', 'favorites'))
 watch(activeCollection, (id) => {
@@ -52,13 +53,38 @@ provide('openShortcuts', () => {
   helpOpen.value = true
 })
 
+function dismissLayer(event) {
+  if (
+    event.key !== 'Escape' ||
+    event.isComposing ||
+    event.defaultPrevented ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  const details = document.querySelector('details[open]')
+  if (details) {
+    event.preventDefault()
+    details.open = false
+    details.querySelector('summary')?.focus()
+    return
+  }
+  if (event.target.closest('input,textarea,select,[contenteditable=true]')) return
+  const back = document.querySelector('#main-content [data-page-back]')
+  if (back) {
+    event.preventDefault()
+    back.click()
+  }
+}
+
 let disposeMedia = () => {}
 let disposeShortcuts = () => {}
 onMounted(() => {
+  document.addEventListener('keydown', dismissLayer)
   disposeMedia = installMediaSession(player)
-  disposeShortcuts = installPlaybackShortcuts({ player, music: m, route, helpOpen })
+  disposeShortcuts = installPlaybackShortcuts({ player, music: m, helpOpen })
 })
-onUnmounted(() => {
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', dismissLayer)
   disposeMedia()
   disposeShortcuts()
 })

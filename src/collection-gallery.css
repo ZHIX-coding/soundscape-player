@@ -127,7 +127,7 @@
 .collection-columns,
 .collection-track {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1.35fr) minmax(0, 1fr) 200px 52px;
+  grid-template-columns: 36px minmax(0, 1.35fr) minmax(0, 1fr) 100px 52px;
   align-items: center;
   column-gap: 14px;
   padding-inline: 12px;
@@ -272,15 +272,12 @@
 .is-current .collection-track-meta > strong {
   color: var(--home-control-color);
 }
-.collection-track-actions,
-.collection-extra {
+.collection-track-actions {
   display: flex;
   grid-area: 1 / 4;
   justify-self: start;
 }
-.collection-extra {
-  margin-left: 40px;
-}
+
 .collection-track .collection-icon {
   min-height: 40px;
   width: 40px;
@@ -304,19 +301,6 @@
 }
 .collection-heart[aria-pressed='true'] svg {
   fill: currentColor;
-}
-.collection-track .collection-more {
-  display: none;
-}
-
-@media (hover: hover) and (min-width: 768px) {
-  .collection-extra {
-    opacity: 0;
-    transition: opacity 150ms;
-  }
-  .collection-track:is(:hover, :focus-within) .collection-extra {
-    opacity: 1;
-  }
 }
 
 .collection-empty {
@@ -549,16 +533,6 @@
   }
   .collection-track .collection-more {
     display: inline-flex;
-  }
-  .collection-extra {
-    display: none;
-    grid-area: 2 / 1 / auto / -1;
-    margin: 0;
-    justify-self: end;
-    gap: 10px;
-  }
-  .collection-extra.is-open {
-    display: flex;
   }
 }
 

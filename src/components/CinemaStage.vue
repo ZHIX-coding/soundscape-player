@@ -50,6 +50,7 @@ function go(at) {
 }
 defineExpose({
   browsing: computed(() => !!panel.value?.browsing),
+  resume: () => panel.value?.resume(),
   openBrowse: () => panel.value?.openBrowse(),
   toggleBrowse: () => panel.value?.toggleBrowse(),
 })
@@ -63,7 +64,9 @@ defineExpose({
     :class="{ swipeable: player.queue.length > 1 }"
   >
     <div class="now-album">
-      <img :src="song.cover" alt="" draggable="false" />
+      <Transition name="sleeve-turn">
+        <img :key="song.cover" :src="song.cover" alt="" draggable="false" />
+      </Transition>
       <div class="now-meta">
         <h1>{{ song.title }}</h1>
         <p>{{ song.artist }}</p>
@@ -90,7 +93,11 @@ defineExpose({
             :style="{ backgroundImage: 'url(' + JSON.stringify(song.cover) + ')' }"
           ></div>
         </div>
-        <div class="cinema-sleeve"><img :src="song.cover" alt="" draggable="false" /></div>
+        <div class="cinema-sleeve">
+          <Transition name="sleeve-turn">
+            <img :key="song.cover" :src="song.cover" alt="" draggable="false" />
+          </Transition>
+        </div>
       </div>
       <div class="cinema-titles" :class="{ 'long-title': song.title.length > 17 }">
         <span class="cinema-phase" role="status">
@@ -140,7 +147,7 @@ defineExpose({
       @keydown.esc="chapterMenu.open = false"
       @focusout="!chapterMenu.contains($event.relatedTarget) && (chapterMenu.open = false)"
     >
-      <summary class="now-tool" aria-label="段落跳转" title="段落跳转"><ListMusic /></summary>
+      <summary class="now-tool" aria-label="段落跳转" data-hint><ListMusic /></summary>
       <nav class="cinema-chapters" aria-label="段落跳转">
         <button
           v-for="item in chapterOptions"

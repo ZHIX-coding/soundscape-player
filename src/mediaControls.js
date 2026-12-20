@@ -155,7 +155,6 @@ export function installPlaybackShortcuts({ player, music, helpOpen }) {
     } else if (key === 'l' && player.song) {
       intercept(event)
       music.favorite(player.id)
-      music.notify(music.favorites.includes(player.id) ? '已收藏曲目' : '已取消收藏')
     }
   }
 

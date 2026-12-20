@@ -10,6 +10,7 @@ import {
   VolumeX,
   Keyboard,
   ListMusic,
+  PanelsTopLeft,
   ChevronUp,
   Repeat,
   Shuffle,
@@ -169,7 +170,7 @@ function cycle() {
         "
         aria-label="正在播放"
         :aria-description="canSwipe() ? '左右滑动、拖动或按方向键切换歌曲' : undefined"
-        title="正在播放"
+        data-hint
         @keydown.left.prevent="changeTrack(-1)"
         @keydown.right.prevent="changeTrack(1)"
       >
@@ -192,32 +193,35 @@ function cycle() {
         v-if="nowPlaying"
         class="icon mobile-playback-settings"
         aria-label="播放设置"
-        title="播放设置"
+        data-hint
         @click="panel = '播放设置'"
       >
         <SlidersHorizontal />
       </button>
       <div v-if="!compact" class="actions">
-        <button class="icon wide-only" :aria-label="p.mode" :title="p.mode" @click="cycle">
+        <button class="icon wide-only" :aria-label="p.mode" data-hint @click="cycle">
           <Shuffle v-if="p.mode === '随机播放'" />
           <Repeat1 v-else-if="p.mode === '单曲循环'" />
           <Repeat v-else />
         </button>
-        <button class="icon wide-only" aria-label="音量" @click="panel = '音量'">
+        <button class="icon wide-only" aria-label="音量" data-hint @click="panel = '音量'">
           <Volume2 v-if="p.volume" />
           <VolumeX v-else />
         </button>
         <button
           type="button"
           class="icon wide-only"
-          aria-label="快捷键"
-          title="快捷键 (?)"
+          aria-label="快捷键 (?)"
+          data-hint
           @click="openShortcuts"
         >
           <Keyboard />
         </button>
-        <RouterLink class="icon" :to="queueFromPlayer(route.query)" aria-label="队列" title="队列">
+        <button class="icon" aria-label="队列列表" data-hint @click="panel = '列表'">
           <ListMusic />
+        </button>
+        <RouterLink class="icon" :to="queueFromPlayer(route.query)" aria-label="队列拼贴" data-hint>
+          <PanelsTopLeft />
         </RouterLink>
       </div>
     </div>
@@ -225,8 +229,8 @@ function cycle() {
   <button
     v-if="compact"
     class="wall-round wall-queue-button"
-    aria-label="列表"
-    title="列表"
+    aria-label="队列列表"
+    data-hint
     @click="panel = '列表'"
   >
     <ListMusic />
@@ -243,7 +247,7 @@ function cycle() {
         class="icon"
         type="button"
         aria-label="定位当前曲目"
-        title="定位当前曲目"
+        data-hint
         @click="locateCurrentTrack"
       >
         <LocateFixed aria-hidden="true" />

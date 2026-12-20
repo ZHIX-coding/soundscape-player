@@ -85,21 +85,64 @@ function glide(now) {
   scrollFrame = requestAnimationFrame(glide)
 }
 
+const dragging = ref(false)
+let drag,
+  ignoreClick = false
+function startDrag(e) {
+  ignoreClick = false
+  if (e.pointerType !== 'mouse' || e.button !== 0) return
+  drag = { id: e.pointerId, y: e.clientY, x: e.clientX, top: lines.value.scrollTop }
+}
+async function moveDrag(e) {
+  if (e.pointerId !== drag?.id) return
+  if (!(e.buttons & 1)) return stopDrag(e)
+  const dy = e.clientY - drag.y
+  if (!dragging.value) {
+    if (Math.abs(dy) < 7 || Math.abs(dy) <= Math.abs(e.clientX - drag.x)) return
+    dragging.value = ignoreClick = true
+    lines.value.setPointerCapture(e.pointerId)
+    if (!browsing.value) {
+      openBrowse()
+      await nextTick()
+      if (!drag || !lines.value) return
+      drag.top = lines.value.scrollTop
+    }
+  }
+  lines.value.scrollTop = drag.top - dy
+}
+function stopDrag(e) {
+  if (e.pointerId !== drag?.id) return
+  drag = null
+  dragging.value = false
+}
+function preventDragClick(e) {
+  if (ignoreClick && e.detail) {
+    e.stopPropagation()
+    e.preventDefault()
+  }
+  ignoreClick = false
+}
 function openBrowse() {
   if (browsing.value || !lyrics.value.length) return
   stopScroll()
   clearTransition()
   browsing.value = true
   const index = gap.value?.nextIndex ?? upcoming.value ?? Math.max(0, active.value)
-  nextTick(() => alignLine(false, true, index))
+
+  nextTick(() => {
+    alignLine(false, true, index)
+  })
 }
 function resume() {
+  drag = null
+  dragging.value = false
   browsing.value = false
   nextTick(() => alignLine(true, true))
 }
 defineExpose({
   browsing,
   openBrowse,
+  resume,
   toggleBrowse: () => (browsing.value ? resume() : openBrowse()),
 })
 function jump(start) {
@@ -107,8 +150,25 @@ function jump(start) {
   resume()
 }
 function keyboardBrowse(event) {
-  if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key))
-    openBrowse()
+  if (!['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key)) return
+  const box = lines.value
+  const focused = Array.from(box.children).indexOf(event.target)
+  const start = focused === -1 ? Math.max(0, active.value) : focused
+  const offset = {
+    ArrowDown: 1,
+    ArrowUp: -1,
+    PageDown: 5,
+    PageUp: -5,
+    Home: -Infinity,
+    End: Infinity,
+  }[event.key]
+  const index = Math.min(lyrics.value.length - 1, Math.max(0, start + offset))
+  event.preventDefault()
+  openBrowse()
+  nextTick(() => {
+    box.children[index]?.focus({ preventScroll: true })
+    alignLine(false, true, index)
+  })
 }
 function alignLine(smooth = false, recenter = false, index) {
   const box = lines.value
@@ -140,8 +200,8 @@ function alignLine(smooth = false, recenter = false, index) {
   }
 
   // Let upcoming lines settle in sequence without changing measured scroll offsets.
-  if (cinema.value && !browsing.value && target > start) {
-    const shift = Math.min(15, (target - start) * 0.15)
+  if ((cinema.value || appearance.lyrics === 'cinema') && !browsing.value && target > start) {
+    const shift = Math.min(cinema.value ? 20 : 12, (target - start) * 0.16)
     for (const row of box.querySelectorAll(
       '[data-offset="-1"],[data-offset="1"],[data-offset="2"]',
     )) {
@@ -168,7 +228,7 @@ function alignLine(smooth = false, recenter = false, index) {
     }
   }
   scrollTarget = target
-  scrollFrequency = cinema.value ? 12 : appearance.lyrics === 'depth' ? 15 : 18
+  scrollFrequency = cinema.value ? 11 : ['depth', 'cinema'].includes(appearance.lyrics) ? 14 : 18
   const next = lyrics.value[active.value + 1]
   const current = lyrics.value[active.value]
   if (next && current && next.start - current.start < 2.15) scrollFrequency += 6
@@ -198,6 +258,12 @@ watch(
     })
   },
   { immediate: true },
+)
+watch(
+  () => p.id,
+  () => {
+    if (browsing.value) resume()
+  },
 )
 let resize
 onMounted(() => {
@@ -250,7 +316,14 @@ onUnmounted(() => {
       aria-label="同步歌词"
       role="region"
       tabindex="0"
+      :class="{ dragging }"
       @keydown="keyboardBrowse"
+      @pointerdown="startDrag"
+      @pointermove="moveDrag"
+      @pointerup="stopDrag"
+      @pointercancel="stopDrag"
+      @lostpointercapture.self="stopDrag"
+      @click.capture="preventDragClick"
     >
       <button
         v-for="(line, i) in lyrics"
@@ -258,6 +331,7 @@ onUnmounted(() => {
         type="button"
         :class="{
           now: i === singing,
+
           'line-timed': !line.words?.length,
           'lyric-preview': i === preview,
           'lyric-context': i === focusIndex && i !== singing && i !== preview,
@@ -278,17 +352,17 @@ onUnmounted(() => {
         "
         :aria-hidden="(resting && !showList) || undefined"
         :aria-current="i === singing ? 'true' : undefined"
-        :aria-label="line.text"
+        :aria-label="browsing ? time(line.start) + ' ' + line.text : line.text"
         @click="jump(line.start)"
       >
-        <span v-if="browsing" class="lyric-time" aria-hidden="true">{{ time(line.start) }}</span>
-        <LyricWords :line="line" :word-index="wordIndex" :timed="i === singing" />
+        <time v-if="browsing" class="lyric-time">{{ time(line.start).padStart(5, '0') }}</time>
+        <LyricWords :line="line" :word-index="wordIndex" :timed="!browsing && i === singing" />
       </button>
     </div>
     <InterludeCue v-if="!cinema" :visible="!!gap" announce />
-    <button v-if="browsing" class="resume-lyrics" @click="resume">
+    <button v-if="browsing" class="resume-lyrics" data-compact-action @click="resume">
       <LocateFixed />
-      回到当前句
+      <span class="action-label">回到当前句</span>
     </button>
   </div>
 </template>
