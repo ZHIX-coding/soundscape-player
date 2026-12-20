@@ -38,7 +38,7 @@ const genres = computed(() => [
   ),
 ])
 const placeholder = computed(() =>
-  route.name === 'artist'||route.name==='artist-tracks'
+  route.name === 'artist' || route.name === 'artist-tracks'
     ? '搜索该歌手的歌曲'
     : route.path === '/my'
       ? '搜索歌单'
@@ -200,7 +200,7 @@ onUnmounted(() => {
           <b v-if="genres.length">排序方式</b>
           <div class="home-options" role="group" aria-label="排序方式">
             <button
-              v-for="(label, key) in { '': '默认', title: '曲名', duration: '时长' }"
+              v-for="(label, key) in { '': '默认', plays: '常听', title: '曲名', duration: '时长' }"
               :key="key"
               type="button"
               :aria-pressed="order === key"

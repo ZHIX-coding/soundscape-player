@@ -5,6 +5,7 @@ import { usePlayer } from '../stores/music'
 import { time } from '../persistence'
 import { songs } from '../data/songs'
 import Modal from './Modal.vue'
+import ListeningStats from './ListeningStats.vue'
 import TrackViews from './TrackViews.vue'
 import TrackActions from './TrackActions.vue'
 import MarqueeCoverWall from './MarqueeCoverWall.vue'
@@ -21,10 +22,13 @@ const player = usePlayer()
 const view = inject('discovery')
 const selected = ref(null)
 const recentOpen = ref(false)
-const recentSongs = computed(() => {
-  const byId = new Map(songs.map((s) => [s.id, s]))
-  return player.recent.map((id) => byId.get(id)).filter(Boolean)
-})
+const hasListenHistory = computed(
+  () =>
+    player.recent.some((id) => songs.some((s) => s.id === id)) ||
+    Object.entries(player.listenCounts).some(
+      ([id, count]) => Number(count) > 0 && songs.some((s) => s.id === id),
+    ),
+)
 function replay(song) {
   recentOpen.value = false
 
@@ -61,7 +65,7 @@ function closeList() {
           <Play v-if="view.paused" :size="16" />
           <Pause v-else :size="16" />
         </button>
-        <button aria-label="最近播放" title="最近播放" @click="recentOpen = true">
+        <button aria-label="听歌记录与统计" title="听歌记录与统计" @click="recentOpen = true">
           <History :size="17" />
         </button>
         <button aria-label="全部曲目" title="全部曲目" @click="view.list = true">
@@ -93,7 +97,12 @@ function closeList() {
               <small>{{ String(i + 1).padStart(2, '0') }}</small>
               <img :src="song.cover" alt="" loading="lazy" />
               <span class="index-title">{{ song.title }}</span>
-              <span class="index-artist">{{ song.artist }}</span>
+              <span class="index-artist">
+                {{ song.artist }}
+                <em v-if="player.listenCounts[song.id]" class="index-plays">
+                  · {{ player.listenCounts[song.id] }} 次
+                </em>
+              </span>
               <time>{{ time(song.duration) }}</time>
             </button>
             <button
@@ -112,19 +121,11 @@ function closeList() {
       </div>
     </section>
 
-    <Modal v-if="recentOpen" title="最近播放" @close="recentOpen = false">
+    <Modal v-if="recentOpen" title="听歌记录与统计" @close="recentOpen = false">
       <template #header-actions>
-        <button v-if="recentSongs.length" @click="player.clearRecent">清空记录</button>
+        <button v-if="hasListenHistory" @click="player.clearRecent">清空记录</button>
       </template>
-      <p v-if="!recentSongs.length" class="home-empty">还没有播放记录</p>
-      <button v-for="song in recentSongs" :key="song.id" class="recent-row" @click="replay(song)">
-        <img :src="song.cover" alt="" />
-        <span>
-          <b>{{ song.title }}</b>
-          <small>{{ song.artist }}</small>
-        </span>
-        <Play :size="16" />
-      </button>
+      <ListeningStats @play="replay" />
     </Modal>
     <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   </div>
@@ -154,6 +155,11 @@ function closeList() {
 }
 .wall-shortcuts button:hover {
   background: #eee;
+}
+.index-plays {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.72;
 }
 @media (max-width: 940px) {
   .wall-shortcuts {

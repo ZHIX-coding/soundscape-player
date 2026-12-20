@@ -25,6 +25,10 @@ const catalog = computed(() => songs.filter((song) => song.id.startsWith('local-
 const genres = computed(() => [...new Set(catalog.value.map((song) => song.genre))].filter(Boolean))
 const tracks = computed(() => {
   const result = catalog.value.filter((song) => !genre.value || song.genre === genre.value)
+  if (order.value === 'plays')
+    result.sort(
+      (a, b) => (Number(player.listenCounts[b.id]) || 0) - (Number(player.listenCounts[a.id]) || 0),
+    )
   if (order.value === 'title') result.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'))
   if (order.value === 'duration') result.sort((a, b) => a.duration - b.duration)
   return result
@@ -105,6 +109,7 @@ function openTrack(song, expand = false, all = false) {
         排序
         <select v-model="order">
           <option value="">默认</option>
+          <option value="plays">常听</option>
           <option value="title">曲名</option>
           <option value="duration">时长</option>
         </select>
