@@ -22,11 +22,17 @@ const history = useSearchHistory()
 const historyOpen = ref(false)
 const form = ref(null)
 function submitSearch() {
-  if (route.path === '/library') history.remember(search.value)
+  if (route.path === '/library') {
+    search.value = draft.value.trim()
+    draft.value = search.value
+    history.remember(search.value)
+  }
   historyOpen.value = false
   field.value.blur()
 }
 function recall(text) {
+  draft.value = text
+  history.remember(text)
   search.value = text
   historyOpen.value = false
   field.value.blur()
@@ -94,6 +100,21 @@ function resetFilters() {
   trigger.value.focus()
 }
 const search = defineModel({ type: String, required: true })
+const draft = ref('')
+watch(
+  [() => route.path, search],
+  () => {
+    draft.value = search.value
+  },
+  { immediate: true },
+)
+const inputText = computed({
+  get: () => (route.path === '/library' ? draft.value : search.value),
+  set: (value) => {
+    if (route.path === '/library') draft.value = value
+    else search.value = value
+  },
+})
 const field = ref(null)
 
 function focusSearch(event) {
@@ -114,6 +135,7 @@ function focusSearch(event) {
 }
 
 function arrowKeys(event) {
+  if (draft.value !== search.value) return
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') navigate(event)
 }
 function navigate(event) {
@@ -126,11 +148,7 @@ function navigate(event) {
     event.ctrlKey
   )
     return
-  const items = [
-    ...document.querySelectorAll(
-      '.home-popover .recall,.query-page .space-song,.query-page .home-result',
-    ),
-  ]
+  const items = [...document.querySelectorAll('.home-popover .recall,.query-page .home-result')]
   if (!items.length) return
   const current = items.indexOf(event.target)
   if (current === -1 && event.target !== field.value) return
@@ -143,6 +161,10 @@ function navigate(event) {
   }
 }
 function escapeSearch() {
+  if (draft.value !== search.value) {
+    draft.value = search.value
+    return
+  }
   if (!search.value) {
     field.value.blur()
     historyOpen.value = false
@@ -152,6 +174,7 @@ function escapeSearch() {
   clearSearch()
 }
 function clearSearch() {
+  draft.value = ''
   search.value = ''
   field.value.focus()
 }
@@ -181,10 +204,19 @@ onUnmounted(() => {
       </picture>
     </RouterLink>
     <form ref="form" class="home-search search-field" role="search" @submit.prevent="submitSearch">
-      <Search aria-hidden="true" />
+      <button
+        v-if="route.path === '/library'"
+        type="submit"
+        class="submit-query"
+        aria-label="提交搜索" data-hint
+      >
+        <Search :size="21" />
+      </button>
+      <Search v-else aria-hidden="true" />
       <input
         ref="field"
-        v-model="search"
+        v-model="inputText"
+        enterkeyhint="search"
         type="search"
         aria-label="搜索曲库"
         aria-keyshortcuts="/"
@@ -197,7 +229,7 @@ onUnmounted(() => {
       />
       <div
         v-if="
-          historyOpen && !open && !search && route.path === '/library' && history.entries.length
+          historyOpen && !open && !inputText && route.path === '/library' && history.entries.length
         "
         class="home-popover search-recent"
       >
@@ -217,7 +249,7 @@ onUnmounted(() => {
       </div>
       <div
         v-else-if="
-          historyOpen && !open && !search && route.path === '/library' && suggestions.length
+          historyOpen && !open && !inputText && route.path === '/library' && suggestions.length
         "
         class="home-popover search-picks"
       >
@@ -233,7 +265,7 @@ onUnmounted(() => {
           <span>{{ song.artist }}</span>
         </button>
       </div>
-      <button v-if="search" type="button" aria-label="清除搜索" @click="clearSearch">
+      <button v-if="inputText || search" type="button" aria-label="清除搜索" @click="clearSearch">
         <X aria-hidden="true" />
       </button>
       <div
@@ -247,8 +279,7 @@ onUnmounted(() => {
           type="button"
           class="home-filter-trigger"
           :class="{ active }"
-          aria-label="筛选与排序"
-          title="筛选与排序"
+          aria-label="筛选与排序" data-hint
           :aria-expanded="open"
           @click="open = !open"
         >
@@ -315,8 +346,7 @@ onUnmounted(() => {
       <RouterLink
         class="home-nav-icon"
         :to="queueLocation(route.path)"
-        aria-label="队列"
-        title="队列"
+        aria-label="队列" data-hint
       >
         <PanelsTopLeft aria-hidden="true" />
         <span>队列</span>
@@ -326,6 +356,19 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.home-search .submit-query {
+  flex: 0 0 32px;
+  width: 32px;
+  color: #363632;
+}
+.home-search:has(.submit-query) {
+  padding-left: 9px;
+  gap: 5px;
+}
+.home-search .submit-query:hover {
+  background: #eaeae7;
+}
+
 .search-picks {
   inset: calc(100% + 8px) 0 auto;
   max-height: 46dvh;

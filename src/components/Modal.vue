@@ -8,6 +8,7 @@ let previous
 onMounted(async () => {
   previous = document.activeElement
   await nextTick()
+  if (!box.value) return
   box.value.showModal()
   box.value.querySelector('[autofocus]')?.focus()
   emit('opened')
@@ -33,7 +34,9 @@ onBeforeUnmount(() => {
     >
       <section>
         <header class="row">
-          <h2>{{ title }}</h2>
+          <slot name="heading">
+            <h2>{{ title }}</h2>
+          </slot>
           <div class="modal-header-actions">
             <slot name="header-actions" />
             <button class="icon" aria-label="关闭" @click="emit('close')"><X /></button>

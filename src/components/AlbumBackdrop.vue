@@ -23,7 +23,8 @@ const canvas = ref(null)
 const ready = ref(false)
 let flow,
   bass = 0,
-  elapsed = 0
+  elapsed = 0,
+  drive = 0
 onUnmounted(() => flow?.dispose())
 watch(
   [ready, enabled, () => player.playing, () => appearance.reduceMotion],
@@ -33,9 +34,10 @@ watch(
       id
     function tick(now) {
       if (now - last >= 33) {
-        elapsed += Math.min(now - last, 80) / 1000
+        drive += (bass - drive) * 0.13
+        elapsed += (Math.min(now - last, 80) / 1000) * (1 + drive * 0.45)
         last = now
-        flow.draw(elapsed, bass)
+        flow.draw(elapsed, drive)
       }
       id = requestAnimationFrame(tick)
     }
@@ -53,7 +55,7 @@ function restore() {
   flow?.dispose()
   flow = null
   const img = frame.value?.querySelector('img')
-  if (img) paint(img)
+  if (img?.naturalWidth) paint(img)
 }
 watch(
   [frame, () => player.id, () => player.playing, () => appearance.reduceMotion, enabled],
@@ -71,7 +73,7 @@ watch(
     }, 120)
     cleanup(() => {
       clearInterval(timer)
-      bass = 0
+      bass = drive = 0
       reader.dispose()
       el.style.removeProperty('--bass-shift')
     })

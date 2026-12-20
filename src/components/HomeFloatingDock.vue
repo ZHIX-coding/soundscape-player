@@ -1,7 +1,7 @@
 <script setup>
+import FavoriteButton from './FavoriteButton.vue'
 import { computed, ref, watch } from 'vue'
 import {
-  Heart,
   Music2,
   Pause,
   Play,
@@ -16,7 +16,7 @@ import { queueLocation } from '../browseOrigin'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
-import { useMusic, usePlayer } from '../stores/music'
+import { usePlayer } from '../stores/music'
 
 const props = defineProps({
   playerRoute: { type: Object, required: true },
@@ -47,10 +47,8 @@ watch(volumeOpen, (open, _, onCleanup) => {
   })
 })
 
-const music = useMusic()
 const player = usePlayer()
 const volumePercent = computed(() => Math.round(player.volume * 100))
-const favorite = computed(() => music.favorites.includes(player.id))
 const duration = computed(() => (Number.isFinite(player.duration) ? player.duration : 0))
 const progress = computed(() =>
   duration.value > 0 ? Math.min(100, (player.position / duration.value) * 100) : 0,
@@ -133,25 +131,14 @@ function clearSeekHover() {
       </button>
     </div>
     <div class="home-dock-actions">
-      <button
-        type="button"
-        class="home-icon home-dock-heart"
-        aria-label="收藏当前曲目"
-        title="喜欢"
-        :aria-pressed="favorite"
-        :disabled="!player.song"
-        @click="music.favorite(player.id)"
-      >
-        <Heart aria-hidden="true" />
-      </button>
-      <button class="home-icon" aria-label="队列列表" title="播放列表" @click="emit('queue')">
+      <FavoriteButton class="home-icon home-dock-heart" current :song="player.song" />
+      <button class="home-icon" aria-label="队列列表" data-hint @click="emit('queue')">
         <ListMusic />
       </button>
       <RouterLink
         class="home-icon"
         :to="queueLocation(origin)"
-        aria-label="队列拼贴"
-        title="队列拼贴"
+        aria-label="队列拼贴" data-hint
       >
         <PanelsTopLeft aria-hidden="true" />
       </RouterLink>
@@ -160,8 +147,7 @@ function clearSeekHover() {
           ref="volumeButton"
           type="button"
           class="home-icon"
-          aria-label="音量"
-          title="音量"
+          aria-label="音量" data-hint
           :aria-expanded="volumeOpen"
           @click="volumeOpen = !volumeOpen"
         >

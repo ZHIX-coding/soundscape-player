@@ -60,7 +60,7 @@ function destroy() {
     <template #actions>
       <button
         v-if="tracks.length"
-        class="pill"
+        data-compact-action class="pill"
         aria-label="播放全部"
         @click="
           player.select(
@@ -70,17 +70,16 @@ function destroy() {
         "
       >
         <Play />
-        <span>播放全部</span>
+        <span class="action-label">播放全部</span>
       </button>
-      <button v-if="list" class="pill" aria-label="添加歌曲" @click="panel = 'add'">
+      <button v-if="list" data-compact-action class="pill" aria-label="添加歌曲" @click="panel = 'add'">
         <Plus />
-        <span>添加歌曲</span>
+        <span class="action-label">添加歌曲</span>
       </button>
       <button
         v-if="list"
         class="icon"
-        aria-label="编辑歌单"
-        title="编辑歌单"
+        aria-label="编辑歌单" data-hint
         @click="panel = 'edit'"
       >
         <Pencil />
@@ -88,8 +87,7 @@ function destroy() {
       <button
         v-if="list"
         class="icon"
-        aria-label="删除歌单"
-        title="删除歌单"
+        aria-label="删除歌单" data-hint
         @click="panel = 'delete'"
       >
         <Trash2 />

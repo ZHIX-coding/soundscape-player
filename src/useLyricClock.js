@@ -20,7 +20,7 @@ export function useLyricClock(surface) {
     const word = line?.words?.[wordIndex.value]
     const element = surface.value?.querySelector('.word-current')
     // Line-only LRC has no syllable boundaries. Move a soft highlight over the phrase.
-    if (line && !line.words?.length && appearance.lyrics === 'cinema') {
+    if (line && !line.words?.length && ['cinema', 'split'].includes(appearance.lyrics)) {
       const phrase = surface.value?.querySelector('.now .lyric-text')
       if (!phrase) return
       const end = line.end ?? lyrics.value[active.value + 1]?.start ?? player.duration
@@ -34,7 +34,12 @@ export function useLyricClock(surface) {
       return
     }
     if (!element || !word) return
-    const end = word.end ?? line.end
+    const end =
+      word.end ??
+      line.words[wordIndex.value + 1]?.start ??
+      line.end ??
+      lyrics.value[active.value + 1]?.start ??
+      player.duration
     const duration = end - word.start
     const elapsed = player.mediaTime() - word.start
     const animate = motionAllowed()

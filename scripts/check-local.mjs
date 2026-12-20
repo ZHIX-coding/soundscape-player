@@ -79,18 +79,22 @@ try {
   const scroll = () => p.locator('.wall-viewport').evaluate((el) => el.scrollTop)
 
   const before = await scroll()
-  await p.mouse.move(210, 470)
+  const room = await p
+    .locator('.wall-viewport')
+    .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)
+  const [from, to] = room > 300 ? [470, 210] : [210, 470]
+  await p.mouse.move(210, from)
   await p.mouse.down()
-  await p.mouse.move(210, 210, { steps: 12 })
+  await p.mouse.move(210, to, { steps: 12 })
   await p.mouse.up()
   console.log('scroll', before, await scroll())
-  assert.ok((await scroll()) > before)
+  assert.ok(Math.abs((await scroll()) - before) > 240)
   await p.mouse.down()
-  await p.mouse.move(210, 470, { steps: 12 })
+  await p.mouse.move(210, from, { steps: 12 })
   await p.mouse.up()
   assert.ok(Math.abs((await scroll()) - before) < 2)
 
-  // Zoom around the playing cover on a fresh queue, then verify touch panning and pinch.
+  // Scrolling and touch gestures keep cover sizes fixed.
   const wall = await b.newPage({ viewport: { width: 1366, height: 800 }, hasTouch: true })
   wall.on('pageerror', (e) => errors.push(e.message))
   await wall.goto((process.env.PREVIEW_URL || 'http://127.0.0.1:5173/') + '#/queue')
@@ -116,13 +120,19 @@ try {
   await centered()
   const initial = await card.boundingBox()
   await wall.mouse.move(683, 362)
-  await wall.mouse.wheel(0, -150)
+  await wall.mouse.wheel(0, 150)
   await wall.waitForFunction(
-    (w) => document.querySelector('.wall-current').offsetWidth > w * 1.1,
-    initial.width,
+    (y) => document.querySelector('.wall-current').getBoundingClientRect().y < y - 50,
+    initial.y,
+    { timeout: 3000 },
   )
-  const enlarged = await card.boundingBox()
-  assert.ok(Math.abs(enlarged.y + enlarged.height / 2 - 362) < 3)
+  assert.equal((await card.boundingBox()).width, initial.width)
+  await wall.mouse.wheel(0, -100)
+  await wall.waitForFunction(
+    (y) => document.querySelector('.wall-current').getBoundingClientRect().y > y - 80,
+    initial.y,
+    { timeout: 3000 },
+  )
   await wall.locator('.wall-locate').click()
   await centered()
   await wall.setViewportSize({ width: 390, height: 844 })
@@ -148,7 +158,7 @@ try {
       [245 + i * 10, 180],
     ])
   await touch('touchEnd', [])
-  assert.ok((await card.boundingBox()).width > start.width * 1.5)
+  assert.equal((await card.boundingBox()).width, start.width)
   await wall.locator('.wall-locate').click()
   await centered()
   assert.ok(Math.abs((await card.boundingBox()).width - start.width) < 1)

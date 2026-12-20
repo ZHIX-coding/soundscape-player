@@ -3,12 +3,14 @@ import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ChevronLeft,
+  MoreHorizontal,
   SlidersHorizontal,
   Maximize2,
   Minimize2,
   Music2,
-  Captions,
 } from 'lucide-vue-next'
+import FavoriteButton from '../components/FavoriteButton.vue'
+import TrackActions from '../components/TrackActions.vue'
 import StageAudioBackdrop from '../components/StageAudioBackdrop.vue'
 import { coverPalette, fallbackPalette } from '../soundfield'
 import PlaybackBackdrop from '../components/PlaybackBackdrop.vue'
@@ -29,6 +31,7 @@ const backTo = computed(() =>
   route.query.from === '/queue' ? queueFromPlayer(route.query) : browseOrigin(route.query.from),
 )
 const appearance = useAppearance()
+const actionSong = ref(null)
 const settingsOpen = ref(false)
 const lyricPanel = ref(null)
 const immersive = ref(false)
@@ -102,14 +105,16 @@ function wakeControls() {
     return
   hideTimer = setTimeout(
     () => {
-      quiet.value = !document.querySelector(
-        'dialog[open], .now-header :focus-visible, .now-dock :focus-visible',
-      )
+      quiet.value =
+        !lyricPanel.value?.browsing &&
+        !document.querySelector(
+          'dialog[open], .now-header details[open], .now-header :focus-visible, .now-dock :focus-visible',
+        )
     },
     appearance.lyrics === 'cinema' ? 4200 : 2500,
   )
 }
-watch([immersive, () => p.playing, settingsOpen], wakeControls)
+watch([immersive, () => p.playing, settingsOpen, () => lyricPanel.value?.browsing], wakeControls)
 watch(
   () => route.query.scene,
   (scene) => {
@@ -139,8 +144,14 @@ function trackScreen() {
   nativeScreen = !!document.fullscreenElement
 }
 function escapeScreen(event) {
-  if (event.key === 'Escape' && immersive.value && !document.querySelector('dialog[open]'))
-    exitScreen()
+  if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]'))
+    return
+  if (lyricPanel.value?.browsing) {
+    lyricPanel.value.resume()
+    return
+  }
+  if (immersive.value) exitScreen()
+  else router.push(backTo.value)
 }
 onMounted(() => {
   if (p.song && route.query.show === 'concert') {
@@ -196,24 +207,24 @@ onUnmounted(() => {
       :reduce-motion="appearance.reduceMotion"
     />
     <header class="now-header">
-      <RouterLink class="now-tool" :to="backTo" aria-label="返回" title="返回">
+      <RouterLink class="now-tool" :to="backTo" aria-label="返回" data-hint>
         <ChevronLeft />
       </RouterLink>
       <div class="now-tools">
+        <FavoriteButton class="now-tool" current :song="p.song" />
         <button
-          v-if="p.song.lyrics.length"
           class="now-tool"
-          title="歌词"
-          @click="lyricPanel?.toggleBrowse()"
+          aria-label="更多操作" data-hint
+          aria-haspopup="dialog"
+          @click="actionSong = p.song"
         >
-          <Captions />
-          <span>歌词</span>
+          <MoreHorizontal />
         </button>
-        <button class="now-tool" title="显示" @click="settingsOpen = true">
+        <button class="now-tool hint-tool" aria-label="显示" @click="settingsOpen = true">
           <SlidersHorizontal />
           <span>显示</span>
         </button>
-        <button class="now-tool" :title="immersive ? '退出全屏' : '全屏'" @click="switchScreen">
+        <button class="now-tool hint-tool" :aria-label="immersive ? '退出全屏' : '全屏'" @click="switchScreen">
           <Minimize2 v-if="immersive" />
           <Maximize2 v-else />
           <span>{{ immersive ? '退出全屏' : '全屏' }}</span>
@@ -263,5 +274,46 @@ onUnmounted(() => {
     <h1>暂无播放</h1>
     <RouterLink class="solid" to="/library">发现</RouterLink>
   </section>
+  <TrackActions v-if="actionSong" :song="actionSong" @close="actionSong = null" />
   <StageSettings v-if="settingsOpen" @close="settingsOpen = false" />
 </template>
+
+<style scoped>
+.hint-tool {
+  position: relative;
+}
+.hint-tool span {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: white;
+  background: #17151acc;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+.hint-tool:focus-visible span {
+  visibility: visible;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .hint-tool:hover span {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+@media (max-width: 680px) {
+  .now-header .now-tools {
+    gap: 2px;
+  }
+  .now-header .now-tools :deep(.now-tool) {
+    padding: 0;
+    min-width: clamp(35px, 11vw, 44px);
+    height: 42px;
+  }
+}
+</style>

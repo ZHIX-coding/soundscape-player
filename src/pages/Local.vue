@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, ref, shallowRef, nextTick, onMounted, onUnmounted } from 'vue'
 import {
+  ListChecks,
   FolderOpen,
   Upload,
   Play,
@@ -13,12 +14,14 @@ import { songs } from '../data/songs'
 import { usePlayer } from '../stores/music'
 import ImportTrack from '../components/ImportTrack.vue'
 import ArtistRows from '../components/ArtistRows.vue'
+import BatchManager from '../components/BatchManager.vue'
 import TrackActions from '../components/TrackActions.vue'
 import TrackViews from '../components/TrackViews.vue'
 import SearchEmpty from '../components/SearchEmpty.vue'
 const player = usePlayer(),
   search = inject('search'),
   view = inject('localView')
+const managing = ref(false)
 const files = shallowRef(null),
   folder = ref(null),
   selected = ref(null),
@@ -114,7 +117,7 @@ function imported() {
       @all="play"
     >
       <template #actions>
-        <button aria-label="导入歌曲" title="导入歌曲" @click="files = []">
+        <button aria-label="导入歌曲" data-hint @click="files = []">
           <Upload :size="19" />
         </button>
       </template>
@@ -164,10 +167,10 @@ function imported() {
     </header>
     <template v-if="catalog.length">
       <div v-if="matches.length" class="local-tools">
-        <button :aria-label="playing ? '暂停播放' : '播放全部'" @click="play()">
+        <button data-compact-action :aria-label="playing ? '暂停播放' : '播放全部'" @click="play()">
           <Pause v-if="playing" fill="currentColor" />
           <Play v-else fill="currentColor" />
-          {{ playing ? '暂停播放' : '播放全部' }}
+          <span class="action-label">{{ playing ? '暂停播放' : '播放全部' }}</span>
         </button>
         <label>
           <ArrowDownWideNarrow />
@@ -178,7 +181,10 @@ function imported() {
             <option value="duration">按时长</option>
           </select>
         </label>
-        <button aria-label="空间视图" title="空间视图" @click="changeView(true)">
+        <button aria-label="批量管理" data-hint @click="managing = true">
+          <ListChecks />
+        </button>
+        <button aria-label="空间视图" data-hint @click="changeView(true)">
           <LayoutGrid />
         </button>
       </div>
@@ -188,6 +194,7 @@ function imported() {
       <SearchEmpty v-else>没有匹配的本地音乐</SearchEmpty>
     </template>
   </section>
+  <BatchManager v-if="managing" :tracks="matches" @close="managing = false" />
   <div v-if="dragging" class="drop-overlay">
     <FileAudio />
     松开即可预览导入内容

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, provide, reactive, ref, watch } from 'vue'
+import { onMounted, onBeforeUnmount, computed, provide, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { read, save } from './persistence'
 import HomeTopBar from './components/HomeTopBar.vue'
@@ -45,6 +45,31 @@ watch(activeCollection, (id) => {
 })
 provide('activeCollection', activeCollection)
 provide('trackViews', reactive(new Map()))
+
+function dismissLayer(event) {
+  if (
+    event.key !== 'Escape' ||
+    event.isComposing ||
+    event.defaultPrevented ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  const details = document.querySelector('details[open]')
+  if (details) {
+    event.preventDefault()
+    details.open = false
+    details.querySelector('summary')?.focus()
+    return
+  }
+  if (event.target.closest('input,textarea,select,[contenteditable=true]')) return
+  const back = document.querySelector('#main-content [data-page-back]')
+  if (back) {
+    event.preventDefault()
+    back.click()
+  }
+}
+onMounted(() => document.addEventListener('keydown', dismissLayer))
+onBeforeUnmount(() => document.removeEventListener('keydown', dismissLayer))
 </script>
 <template>
   <a class="skip-link" href="#main-content" @click.prevent="$refs.main.focus()">跳到主要内容</a>

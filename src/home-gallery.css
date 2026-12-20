@@ -1731,3 +1731,31 @@ body:has(.track-views) .home-dock {
   z-index: -1;
   background: linear-gradient(var(--home-bg) 70%, transparent);
 }
+
+.result-actions {
+  display: flex;
+  align-items: center;
+}
+.result-actions button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--home-muted);
+}
+.result-actions button:hover {
+  background: #1414140a;
+  color: var(--home-ink);
+}
+@media (max-width: 420px) {
+  .result-actions button {
+    width: 36px;
+  }
+  .home-result time {
+    display: none;
+  }
+  .home-result {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+}

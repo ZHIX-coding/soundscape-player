@@ -1,3 +1,4 @@
+import { coverPalette } from './soundfield'
 // Warp a softened copy of the sleeve. The CSS cover remains underneath on unsupported devices.
 export function createFlow(canvas) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false })
@@ -22,22 +23,33 @@ export function createFlow(canvas) {
  varying vec2 uv;
  uniform sampler2D sleeve;
  uniform float t, pulse;
+ uniform vec3 base, shade, accent;
+ float pool(vec2 p,vec2 center,vec2 radius){
+   vec2 d=(p-center)/radius;
+   return exp(-dot(d,d));
+ }
  void main(){
- vec2 p=uv-.5;
- float phase=t*.32;
- vec2 q=p+.24*vec2(sin(4.*p.y+phase),cos(3.*p.x-phase*.83));
- q+=.13*vec2(cos(5.*q.y-phase*.7),sin(4.*q.x+phase));
- vec3 pigment=texture2D(sleeve,.5+q*.58).rgb;
- // A moving contour through the cover, with a narrow crest and a softer reverse side.
- float wave=p.y+.36*sin(p.x*3.8+phase*.8)+.12*sin(6.*q.x-phase*.65);
- float ridge=wave+.07*cos(q.y*6.+phase)+pulse*.026;
- float crest=exp(-abs(ridge)*14.);
- float sheen=exp(-abs(ridge+.13)*6.);
- vec3 edge=texture2D(sleeve,.5-q.yx*.55).rgb;
- float light=.24+.18*sin(5.*q.x-3.*q.y+phase)+.19*smoothstep(-.06,.22,ridge);
- vec3 ink=mix(vec3(.035,.026,.065),pigment*pigment,light);
- vec3 silk=mix(pigment,edge,.62)*(.56*crest+.34*sheen);
- gl_FragColor=vec4(ink+silk+.12*crest+.06*pigment,1.);
+   vec2 p=uv-.5;
+   float a=t*.21;
+   // Two independent currents fold the sampled artwork into soft bands.
+   vec2 q=p+.16*vec2(sin(4.*p.y+a),cos(3.*p.x-a*.83));
+   q+=.09*vec2(cos(6.*q.y-a*.7),sin(5.*q.x+a));
+   vec3 dye=texture2D(sleeve,clamp(.5+q*.62,.02,.98)).rgb;
+   float bend=q.y+.27*sin(4.*q.x+a*.69)+.028*pulse;
+   float veil=smoothstep(-.28,.16,bend)*exp(-abs(bend-.12)*4.);
+   float west=pool(q,vec2(-.32+.13*cos(a),.25),vec2(.48,.43));
+   float east=pool(q,vec2(.42,.35*sin(.7*a)),vec2(.32,.5));
+   float low=pool(p,vec2(-.12+.32*sin(a*.61),-.49),vec2(.56,.28));
+   vec3 ink=vec3(.038,.036,.068)+dye*dye*.23;
+   ink+=mix(base,dye,.23)*west*(.74+.14*pulse);
+   ink+=mix(shade,accent,.27)*east*.62;
+   ink+=accent*low*.5;
+   ink+=mix(dye,accent,.55)*veil*(.28+.09*pulse);
+   float fold=bend+.21+.09*sin(5.*q.x+a*.6);
+   float rim=exp(-abs(fold)*12.)*(.52+.4*cos(5.*q.x+a));
+   ink+=mix(accent,dye,.56)*rim*(.35+.12*pulse);
+   ink+=mix(base,vec3(1.),.24)*exp(-abs(bend)*21.)*.21;
+   gl_FragColor=vec4(ink/(1.+ink*.68),1.);
  }`,
   )
   gl.linkProgram(program)
@@ -55,8 +67,11 @@ export function createFlow(canvas) {
   const texture = gl.createTexture()
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   const clock = gl.getUniformLocation(program, 't')
   const pulse = gl.getUniformLocation(program, 'pulse')
+  const tones = ['base', 'shade', 'accent'].map((key) => gl.getUniformLocation(program, key))
   const map = document.createElement('canvas')
   map.width = map.height = 8
   const ctx = map.getContext('2d')
@@ -65,6 +80,14 @@ export function createFlow(canvas) {
   return {
     upload(image) {
       try {
+        coverPalette(image).forEach((color, index) => {
+          ctx.clearRect(0, 0, 8, 8)
+          ctx.fillStyle = color
+          ctx.fillRect(0, 0, 8, 8)
+          const rgb = ctx.getImageData(4, 4, 1, 1).data
+          gl.uniform3f(tones[index], rgb[0] / 255, rgb[1] / 255, rgb[2] / 255)
+        })
+        ctx.clearRect(0, 0, 8, 8)
         ctx.drawImage(image, -1, -1, 10, 10)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, map)
         return !gl.isContextLost()

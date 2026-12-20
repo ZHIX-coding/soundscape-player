@@ -21,6 +21,6 @@ defineProps({
         {{ word.text }}
       </span>
     </template>
-    <template v-else>{{ line.text }}</template>
+    <span v-else class="phrase-ink">{{ line.text }}</span>
   </span>
 </template>

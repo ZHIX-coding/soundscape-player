@@ -6,14 +6,12 @@ import {
   Check,
   Pause,
   ListOrdered,
-  SkipForward,
   ArrowUp,
   ArrowDown,
   Disc3,
   Heart,
   ListMinus,
   ListPlus,
-  Maximize2,
   Pencil,
   Play,
   Plus,
@@ -38,7 +36,6 @@ const search = inject('search')
 const clearSearch = inject('clearSearch')
 const activeId = inject('activeCollection')
 const panel = ref('')
-const pendingTrack = ref(null)
 const pickerSearch = ref('')
 const selected = ref(new Set())
 const draft = ref([])
@@ -60,7 +57,6 @@ function commitOrder() {
   closePanel()
   music.notify('已保存曲目顺序和更改')
 }
-const playerRoute = { path: '/player', query: { from: route.path } }
 const normalize = (value) => value.trim().toLowerCase()
 const query = computed(() => normalize(search.value))
 const trackMatches = (song, value) =>
@@ -107,7 +103,6 @@ const visibleTracks = computed(() =>
     ? active.value.tracks.filter((song) => trackMatches(song, query.value))
     : active.value.tracks,
 )
-const favorites = computed(() => new Set(music.favorites))
 const pickerTracks = computed(() =>
   songs.filter((song) => trackMatches(song, normalize(pickerSearch.value))),
 )
@@ -123,21 +118,14 @@ function play(id) {
   )
 }
 
-function favorite(id) {
-  music.favorite(id)
-  music.notify(favorites.value.has(id) ? '已收藏曲目' : '已取消收藏')
-}
-
 function closePanel() {
   panel.value = ''
-  pendingTrack.value = null
   pickerSearch.value = ''
   selected.value.clear()
   draft.value = []
 }
 
 function saved(id) {
-  if (pendingTrack.value) music.add(id, pendingTrack.value.id)
   search.value = ''
   enter(id)
 }
@@ -149,16 +137,6 @@ function addSelected() {
   closePanel()
   music.notify('已添加 ' + ids.length + ' 首曲目')
 }
-function openDestinations(track) {
-  pendingTrack.value = track
-  panel.value = 'destinations'
-}
-
-function addTo(id) {
-  music.add(id, pendingTrack.value.id)
-  closePanel()
-}
-
 function removeTrack(id) {
   list.value.songIds = list.value.songIds.filter((songId) => songId !== id)
   music.notify('已从歌单移除')
@@ -196,7 +174,10 @@ const matches = computed(() =>
     <div class="collection-content">
       <section aria-labelledby="collection-title">
         <div class="collection-return">
-          <RouterLink :to="route.query.via === 'search' ? '/library' : '/my'">
+          <RouterLink
+            :data-page-back="!visibleTracks.length || undefined"
+            :to="route.query.via === 'search' ? '/library' : '/my'"
+          >
             <ArrowLeft :size="18" />
             {{ route.query.via === 'search' ? '返回搜索' : '我的歌单' }}
           </RouterLink>
@@ -215,21 +196,21 @@ const matches = computed(() =>
             </p>
           </div>
           <div class="collection-tools">
-            <button
-              v-if="active.tracks.length"
+            <button v-if="active.tracks.length"
+              data-compact-action
               type="button"
               class="collection-button collection-primary"
               @click="sameQueue ? player.toggle() : play(active.tracks[0].id)"
             >
               <Pause v-if="playingCollection" />
               <Play v-else />
-              {{
+              <span class="action-label">{{
                 playingCollection
                   ? '暂停播放'
                   : sameQueue && active.tracks.length
                     ? '继续播放'
                     : '播放全部'
-              }}
+              }}</span>
             </button>
 
             <RouterLink
@@ -252,8 +233,7 @@ const matches = computed(() =>
             </button>
             <button
               v-if="list && active.tracks.length"
-              class="collection-icon"
-              title="管理曲目"
+              class="collection-icon" data-hint
               aria-label="管理曲目"
               @click="manage"
             >
@@ -263,8 +243,7 @@ const matches = computed(() =>
               v-if="list"
               type="button"
               class="collection-icon"
-              aria-label="编辑歌单"
-              title="编辑歌单"
+              aria-label="编辑歌单" data-hint
               @click="panel = 'edit'"
             >
               <Pencil aria-hidden="true" />
@@ -273,8 +252,7 @@ const matches = computed(() =>
               v-if="list"
               type="button"
               class="collection-icon"
-              aria-label="删除歌单"
-              title="删除歌单"
+              aria-label="删除歌单" data-hint
               @click="panel = 'delete'"
             >
               <Trash2 aria-hidden="true" />
@@ -289,6 +267,7 @@ const matches = computed(() =>
           :tracks="visibleTracks"
           :memory-key="'list-' + active.id"
           :removable="!!list"
+          :play-in-context="play"
           :tools="!!list"
           :back-label="route.query.via === 'search' ? '返回搜索' : '返回歌单'"
           @tools="panel = 'tools'"
@@ -304,65 +283,16 @@ const matches = computed(() =>
             (track) => (sameQueue && track.id === player.id ? player.toggle() : play(track.id))
           "
         >
-          <CollectionTrackList
-            :key="active.id"
-            :tracks="visibleTracks"
-            :current-id="sameQueue ? player.id : ''"
-            :playing="player.playing"
-            @play="(id) => (sameQueue && id === player.id ? player.toggle() : play(id))"
-          >
-            <template #heart="{ track }">
-              <button
-                type="button"
-                class="collection-icon collection-heart"
-                :aria-pressed="favorites.has(track.id)"
-                :aria-label="favorites.has(track.id) ? '取消收藏' : '收藏曲目'"
-                :title="favorites.has(track.id) ? '取消收藏' : '收藏曲目'"
-                @click="favorite(track.id)"
-              >
-                <Heart aria-hidden="true" />
-              </button>
-            </template>
-            <template #actions="{ track }">
-              <button
-                v-if="player.id && track.id !== player.id"
-                class="collection-icon"
-                aria-label="下一首播放"
-                title="下一首播放"
-                @click="player.playNext(track.id)"
-              >
-                <SkipForward />
-              </button>
-              <button
-                type="button"
-                class="collection-icon"
-                aria-label="加入歌单"
-                title="加入歌单"
-                @click="openDestinations(track)"
-              >
-                <ListPlus aria-hidden="true" />
-              </button>
-              <button
-                v-if="list"
-                type="button"
-                class="collection-icon"
-                aria-label="从当前歌单移除"
-                title="从当前歌单移除"
-                @click="removeTrack(track.id)"
-              >
-                <ListMinus aria-hidden="true" />
-              </button>
-              <RouterLink
-                class="collection-icon"
-                :to="playerRoute"
-                aria-label="进入播放页"
-                title="进入播放页"
-                @click="play(track.id)"
-              >
-                <Maximize2 aria-hidden="true" />
-              </RouterLink>
-            </template>
-          </CollectionTrackList>
+          <template #default="{ more }">
+            <CollectionTrackList
+              :key="active.id"
+              :tracks="visibleTracks"
+              :current-id="sameQueue ? player.id : ''"
+              :playing="player.playing"
+              @more="more"
+              @play="(id) => (sameQueue && id === player.id ? player.toggle() : play(id))"
+            />
+          </template>
         </TrackViews>
         <div v-else-if="query && active.tracks.length" class="collection-empty">
           <Search aria-hidden="true" />
@@ -376,7 +306,7 @@ const matches = computed(() =>
               v-for="track in suggestions"
               :key="track.id"
               :aria-label="(list ? '加入歌单 ' : '收藏 ') + track.title"
-              @click="list ? music.add(list.id, track.id) : favorite(track.id)"
+              @click="list ? music.add(list.id, track.id) : music.favorite(track.id)"
             >
               <img :src="track.cover" alt="" />
               <span>
@@ -525,32 +455,5 @@ const matches = computed(() =>
       <button class="collection-button" @click="closePanel">取消</button>
       <button class="collection-button collection-primary" @click="commitOrder">保存</button>
     </div>
-  </Modal>
-  <Modal
-    v-if="panel === 'destinations' && pendingTrack"
-    title="加入歌单"
-    panel-class="collection-dialog"
-    @close="closePanel"
-  >
-    <p>选择要加入「{{ pendingTrack.title }}」的歌单。</p>
-    <ul v-if="music.lists.length" class="collection-picker">
-      <li v-for="target in music.lists" :key="target.id">
-        <button
-          type="button"
-          class="collection-picker-item"
-          :disabled="target.songIds.includes(pendingTrack.id)"
-          @click="addTo(target.id)"
-        >
-          <Disc3 aria-hidden="true" />
-          <strong>{{ target.name }}</strong>
-          <small v-if="target.songIds.includes(pendingTrack.id)">已添加</small>
-          <Plus v-else aria-hidden="true" />
-        </button>
-      </li>
-    </ul>
-    <button type="button" class="collection-button collection-primary" @click="panel = 'create'">
-      <Plus aria-hidden="true" />
-      新建歌单并添加
-    </button>
   </Modal>
 </template>

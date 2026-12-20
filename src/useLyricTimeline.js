@@ -60,7 +60,13 @@ export function useLyricTimeline() {
       cueTimer = setTimeout(sync, Math.max(8, Math.ceil((next - time) * 1000)))
   }
   watch(
-    [() => player.position, () => player.playing, () => player.seekVersion, () => player.id],
+    [
+      lyrics,
+      () => player.position,
+      () => player.playing,
+      () => player.seekVersion,
+      () => player.id,
+    ],
     sync,
     { immediate: true },
   )

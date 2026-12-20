@@ -1,9 +1,9 @@
 <script setup>
+import FavoriteButton from '../components/FavoriteButton.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ArrowUpRight,
   ChevronLeft,
-  Heart,
   ListMusic,
   LocateFixed,
   MoreHorizontal,
@@ -19,10 +19,10 @@ import { playerFromQueue, queueLocation } from '../browseOrigin'
 import { useAppearance } from '../stores/appearance'
 import { queueTilePositions } from '../queueTilePositions'
 import { time } from '../persistence'
-import { useMusic, usePlayer } from '../stores/music'
+import { usePlayer } from '../stores/music'
 
 const player = usePlayer()
-const music = useMusic()
+
 const appearance = useAppearance()
 const route = useRoute()
 const viewport = ref(null)
@@ -41,9 +41,25 @@ const visibleRows = ref(5)
 const tiles = computed(() =>
   queueTilePositions(tracks.value, player.id, columns.value, visibleRows.value),
 )
-const edgeRows = computed(() =>
-  tracks.value.length <= 3 ? Math.ceil(visibleRows.value / 2) + 1 : 0,
+// Adjacent copies share the exact layout, including the live playing tile.
+const sideCount = computed(() =>
+  Math.max(1, Math.ceil(visibleRows.value / (tiles.value.rows || 1))),
 )
+const cycles = computed(() => {
+  const result = [0]
+  for (let i = 1; i <= sideCount.value; i++) result.push(-i, i)
+  return result
+})
+function wrapWall() {
+  const box = viewport.value
+  const main = grid.value?.firstElementChild
+  if (!box || !main) return
+  const period = main.getBoundingClientRect().height
+  if (!period) return
+  const middle = box.scrollTop + box.clientHeight / 2
+  const shift = Math.floor(middle / period) - sideCount.value
+  if (shift) box.scrollTop -= shift * period
+}
 const repeatCovers = computed(() => {
   if (!tracks.value.length) return []
   const offset = tracks.value.findIndex((track) => track.id === player.id) + 1
@@ -59,8 +75,7 @@ const progress = computed(() =>
   duration.value ? Math.min(100, (player.position / duration.value) * 100) : 0,
 )
 const timeLabel = computed(() => time(player.position) + ' / ' + time(duration.value))
-const favorite = computed(() => music.favorites.includes(player.id))
-const { zoom, down, move, up, click, wheel } = useWallGestures(viewport, grid)
+const { down, move, up, click } = useWallGestures(viewport)
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const animations = new Map()
 let revision = 0
@@ -72,7 +87,7 @@ function visibleRects() {
   if (!box || !grid.value) return new Map()
   const bounds = box.getBoundingClientRect()
   const rects = new Map()
-  for (const card of grid.value.querySelectorAll(':scope > .wall-tile')) {
+  for (const card of grid.value.querySelectorAll('.wall-tile')) {
     const rect = card.getBoundingClientRect()
     if (rect.bottom > bounds.top && rect.top < bounds.bottom) rects.set(card, rect)
   }
@@ -87,7 +102,7 @@ function stopAnimations() {
 
 function centerCurrent() {
   const box = viewport.value
-  const card = grid.value?.querySelector('.wall-current')
+  const card = grid.value?.firstElementChild?.querySelector('.wall-current')
   if (!box || !card) return null
   const bounds = box.getBoundingClientRect()
   const rect = card.getBoundingClientRect()
@@ -132,7 +147,6 @@ async function focusCurrent({ animate = false, focus = false } = {}) {
   const ticket = ++revision
   const shouldAnimate = animate && !appearance.reduceMotion && !systemMotion.matches
   const before = shouldAnimate ? visibleRects() : null
-  zoom.value = columns.value === 3 ? 1 : 1.18
   await nextTick()
   if (ticket !== revision) return
   stopAnimations()
@@ -169,11 +183,10 @@ onMounted(() => {
     if (!box) return
     const width = box.clientWidth
     const nextColumns = width <= 540 ? 3 : width < 920 ? 6 : 8
-    if (nextColumns !== columns.value) zoom.value = nextColumns === 3 ? 1 : 1.18
     columns.value = nextColumns
     await nextTick()
     if (!grid.value || !viewport.value) return
-    const style = getComputedStyle(grid.value)
+    const style = getComputedStyle(grid.value.firstElementChild)
     const rowStep = parseFloat(style.gridAutoRows) + parseFloat(style.rowGap)
     const height = box.clientHeight
     if (rowStep > 0) visibleRows.value = Math.max(1, Math.ceil(height / rowStep))
@@ -200,7 +213,7 @@ onBeforeUnmount(() => {
     aria-labelledby="wall-heading"
   >
     <header class="wall-header">
-      <RouterLink class="wall-round" :to="backTo" aria-label="返回" title="返回">
+      <RouterLink data-page-back class="wall-round" :to="backTo" aria-label="返回" data-hint>
         <ChevronLeft />
       </RouterLink>
       <h1 id="wall-heading" class="visually-hidden">拼贴</h1>
@@ -211,143 +224,146 @@ onBeforeUnmount(() => {
       role="region"
       aria-label="播放队列"
       tabindex="0"
+      @scroll.passive="wrapWall"
       @pointerdown="down"
       @pointermove="move"
       @pointerup="up"
       @pointercancel="up"
       @lostpointercapture.self="up"
       @click.capture="click"
-      @wheel="wheel"
       @dragstart.prevent
     >
-      <div
-        v-if="tracks.length"
-        ref="grid"
-        class="wall-grid"
-        :style="{
-          '--wall-columns': columns,
-          '--zoom': zoom,
-          '--wall-edge-rows': edgeRows,
-        }"
-      >
+      <div v-if="tracks.length" ref="grid" class="wall-cycles">
         <div
-          class="wall-repeats"
-          :class="{
-            'wall-repeats-solo': tracks.length === 1,
-            'wall-repeats-short': edgeRows > 0,
-          }"
-          aria-hidden="true"
+          v-for="cycle in cycles"
+          :key="cycle"
+          class="wall-grid"
+          :aria-hidden="cycle !== 0 || undefined"
+          :style="{ '--wall-columns': columns, order: cycle }"
         >
-          <div class="wall-repeat-bands">
-            <i
-              v-for="(cover, index) in repeatCovers"
-              :key="index"
-              :style="{
-                '--repeat-cover': 'url(' + JSON.stringify(cover) + ')',
-                '--repeat-band-crop': (index % 4) * 17 + '%',
-              }"
-            />
-          </div>
           <div
-            v-for="(tile, index) in tiles.repeats"
-            :key="tile.row + ':' + tile.col"
-            class="wall-repeat"
-            :style="{
-              '--repeat-image': 'url(' + JSON.stringify(tile.cover) + ')',
-              '--repeat-row': tile.row,
-              '--repeat-col': tile.col,
-              '--repeat-crop': index % 5,
+            class="wall-repeats"
+            :class="{
+              'wall-repeats-solo': tracks.length === 1,
+              'wall-repeats-short': tracks.length <= 3,
             }"
-          ></div>
-        </div>
-        <article
-          v-for="(song, index) in tracks"
-          :key="song.id"
-          class="wall-tile"
-          :class="{ 'wall-current': song.id === player.id }"
-          :style="tiles.positions[index]"
-          :data-track-id="song.id"
-        >
-          <img
-            :src="song.cover"
-            alt=""
-            :loading="song.id === player.id ? 'eager' : 'lazy'"
-            decoding="async"
-          />
-          <template v-if="song.id === player.id">
-            <div class="wall-current-title">
-              <small>{{ player.playing ? '正在播放' : '当前曲目' }}</small>
-              <h2>{{ song.title }}</h2>
-              <p>{{ song.artist }}</p>
-            </div>
-            <QueueLyrics :key="song.id" />
-            <div class="wall-corner-actions">
-              <button
-                class="wall-round wall-favorite"
-                type="button"
-                aria-label="收藏当前曲目"
-                :title="favorite ? '取消收藏' : '收藏当前曲目'"
-                :aria-pressed="favorite"
-                @click="music.favorite(song.id)"
-              >
-                <Heart aria-hidden="true" />
-              </button>
-              <RouterLink
-                class="wall-round wall-detail"
-                :to="playerFromQueue(route.query)"
-                aria-label="打开播放详情"
-                title="打开播放详情"
-              >
-                <ArrowUpRight aria-hidden="true" />
-              </RouterLink>
-            </div>
-            <div class="wall-current-actions">
-              <button
-                class="wall-round wall-play"
-                :aria-label="player.playing ? '暂停当前曲目' : '播放当前曲目'"
-                @click="player.toggle"
-              >
-                <Pause v-if="player.playing" />
-                <Play v-else />
-              </button>
-              <span class="wall-time">{{ timeLabel }}</span>
-              <button
-                class="wall-round wall-more"
-                type="button"
-                aria-label="更多操作"
-                title="更多操作"
-                aria-haspopup="dialog"
-                @click="menuSong = song"
-              >
-                <MoreHorizontal aria-hidden="true" />
-              </button>
-            </div>
-            <input
-              class="wall-progress"
-              type="range"
-              min="0"
-              :max="duration"
-              step="0.1"
-              :disabled="duration === 0"
-              :value="player.position"
-              :style="{ '--wall-progress': progress + '%' }"
-              aria-label="当前曲目进度"
-              :aria-valuetext="timeLabel"
-              @input="player.seek($event.target.value)"
-            />
-          </template>
-          <button
-            v-else
-            class="wall-pick"
-            :aria-label="'播放 ' + song.title"
-            @click="choose(song, $event)"
+            aria-hidden="true"
           >
-            <span class="wall-tile-label">
-              <b>{{ song.title }}</b>
-              <small>{{ song.artist }}</small>
-            </span>
-          </button>
-        </article>
+            <div class="wall-repeat-bands">
+              <i
+                v-for="(cover, index) in repeatCovers"
+                :key="index"
+                :style="{
+                  '--repeat-cover': 'url(' + JSON.stringify(cover) + ')',
+                  '--repeat-band-crop': (index % 4) * 17 + '%',
+                }"
+              />
+            </div>
+            <div
+              v-for="(tile, index) in tiles.repeats"
+              :key="tile.row + ':' + tile.col"
+              class="wall-repeat"
+              :style="{
+                '--repeat-image': 'url(' + JSON.stringify(tile.cover) + ')',
+                '--repeat-row': tile.row,
+                '--repeat-col': tile.col,
+                '--repeat-crop': index % 5,
+              }"
+            ></div>
+          </div>
+          <article
+            v-for="(song, index) in tracks"
+            :key="song.id"
+            class="wall-tile"
+            :class="{
+              'wall-current': !cycle && song.id === player.id,
+              'wall-featured': song.id === player.id,
+            }"
+            :style="tiles.positions[index]"
+            :data-track-id="song.id"
+          >
+            <img
+              :src="song.cover"
+              alt=""
+              :loading="song.id === player.id ? 'eager' : 'lazy'"
+              decoding="async"
+            />
+            <template v-if="song.id === player.id">
+              <div class="wall-current-title">
+                <small>{{ player.playing ? '正在播放' : '当前曲目' }}</small>
+                <h2>{{ song.title }}</h2>
+                <p>{{ song.artist }}</p>
+              </div>
+              <QueueLyrics :key="song.id" />
+              <div class="wall-corner-actions">
+                <FavoriteButton
+                  :tabindex="cycle ? -1 : undefined"
+                  class="wall-round wall-favorite"
+                  current
+                  :song="song"
+                />
+                <RouterLink
+                  :tabindex="cycle ? -1 : undefined"
+                  class="wall-round wall-detail"
+                  :to="playerFromQueue(route.query)"
+                  aria-label="打开播放详情"
+                  data-hint
+                >
+                  <ArrowUpRight aria-hidden="true" />
+                </RouterLink>
+              </div>
+              <div class="wall-current-actions">
+                <button
+                  :tabindex="cycle ? -1 : undefined"
+                  class="wall-round wall-play"
+                  :aria-label="player.playing ? '暂停当前曲目' : '播放当前曲目'"
+                  @click="player.toggle"
+                >
+                  <Pause v-if="player.playing" />
+                  <Play v-else />
+                </button>
+                <span class="wall-time">{{ timeLabel }}</span>
+                <button
+                  :tabindex="cycle ? -1 : undefined"
+                  class="wall-round wall-more"
+                  type="button"
+                  aria-label="更多操作"
+                  data-hint
+                  aria-haspopup="dialog"
+                  @click="menuSong = song"
+                >
+                  <MoreHorizontal aria-hidden="true" />
+                </button>
+              </div>
+              <input
+                :tabindex="cycle ? -1 : undefined"
+                class="wall-progress"
+                type="range"
+                min="0"
+                :max="duration"
+                step="0.1"
+                :disabled="duration === 0"
+                :value="player.position"
+                :style="{ '--wall-progress': progress + '%' }"
+                aria-label="当前曲目进度"
+                :aria-valuetext="timeLabel"
+                @input="player.seek($event.target.value)"
+              />
+            </template>
+            <button
+              v-else
+              :tabindex="cycle ? -1 : undefined"
+              class="wall-pick"
+              :aria-label="'播放 ' + song.title"
+              @click="choose(song, $event)"
+            >
+              <span class="wall-tile-label">
+                <b>{{ song.title }}</b>
+                <small>{{ song.artist }}</small>
+              </span>
+            </button>
+          </article>
+        </div>
       </div>
       <div v-else class="library-empty">
         <ListMusic aria-hidden="true" />
@@ -359,7 +375,7 @@ onBeforeUnmount(() => {
       v-if="player.song"
       class="wall-round wall-locate"
       aria-label="定位当前曲目"
-      title="定位当前曲目"
+      data-hint
       @click="focusCurrent({ animate: true, focus: true })"
     >
       <LocateFixed />

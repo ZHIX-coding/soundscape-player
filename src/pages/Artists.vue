@@ -245,7 +245,7 @@ watch(query, () => {
     <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   </section>
   <section v-else-if="inSpace && detail" class="artist-page">
-    <RouterLink class="artist-back" :to="{ ...detail.link, query: route.query }">
+    <RouterLink data-page-back class="artist-back" :to="{ ...detail.link, query: route.query }">
       <ArrowLeft />
       返回歌手主页
     </RouterLink>
@@ -255,6 +255,7 @@ watch(query, () => {
     <RouterLink
       v-if="route.params.name"
       :to="route.query.via === 'search' ? '/library' : '/artists'"
+      data-page-back
       class="artist-back"
     >
       <ArrowLeft :size="18" />
@@ -267,10 +268,10 @@ watch(query, () => {
       <div class="artist-info">
         <h1>{{ detail.name }}</h1>
         <div class="artist-actions">
-          <button :disabled="!visible.length" @click="play(selection)">
+          <button data-compact-action :disabled="!visible.length" @click="play(selection)">
             <Pause v-if="matches(selection) && player.playing" />
             <Play v-else />
-            {{
+            <span class="action-label">{{
               matches(selection)
                 ? player.playing
                   ? '暂停播放'
@@ -278,7 +279,7 @@ watch(query, () => {
                 : album || query
                   ? '播放所选'
                   : '播放全部'
-            }}
+            }}</span>
           </button>
           <button :aria-pressed="following.has(detail.name)" @click="follow(detail.name)">
             <Check v-if="following.has(detail.name)" />

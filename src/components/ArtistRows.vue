@@ -1,11 +1,11 @@
 <script setup>
-import { Heart, MoreHorizontal } from 'lucide-vue-next'
+import FavoriteButton from './FavoriteButton.vue'
+import { MoreHorizontal } from 'lucide-vue-next'
 import { time } from '../persistence'
-import { useMusic, usePlayer } from '../stores/music'
+import { usePlayer } from '../stores/music'
 defineProps({ showArtist: Boolean, tracks: { type: Array, required: true } })
 const emit = defineEmits(['play', 'more'])
-const player = usePlayer(),
-  music = useMusic()
+const player = usePlayer()
 </script>
 <template>
   <div class="artist-rows">
@@ -26,14 +26,12 @@ const player = usePlayer(),
         <b v-else>{{ song.title }}</b>
         <time>{{ time(song.duration) }}</time>
       </button>
-      <button
-        :aria-label="'收藏 ' + song.title"
-        :aria-pressed="music.favorites.includes(song.id)"
-        @click="music.favorite(song.id)"
+      <FavoriteButton :song="song" />
+      <button data-hint
+        aria-haspopup="dialog"
+        :aria-label="song.title + ' 更多操作'"
+        @click="emit('more', song)"
       >
-        <Heart />
-      </button>
-      <button :aria-label="song.title + ' 更多操作'" @click="emit('more', song)">
         <MoreHorizontal />
       </button>
     </div>

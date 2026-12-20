@@ -1,3 +1,4 @@
+import { installHints } from './hints'
 import { installCoverTransition } from './coverTransition'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -19,9 +20,10 @@ import './orbit.css'
 import './covers.css'
 import './cinema.css'
 import './album.css'
+import './management.css'
 import './home-gallery.css'
 import './collection-gallery.css'
-import { restoreImports } from './data/local'
+import { restoreImports, restoreEdits } from './data/local'
 import { loadRemoteCatalog } from './data/remote'
 import { loadBrowserTestSongs } from './data/songs'
 const scrollPositions = new Map()
@@ -70,6 +72,8 @@ loadBrowserTestSongs()
         ),
     ]),
   )
+  .then(() => restoreEdits().catch(() => console.warn('歌曲修改记录暂不可用')))
   .then(() => {
+    installHints()
     createApp(App).use(createPinia()).use(router).mount('#app')
   })

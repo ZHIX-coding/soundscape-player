@@ -36,9 +36,9 @@ export const useMusic = defineStore('music', () => {
     { deep: true, flush: 'sync' },
   )
   function favorite(id) {
-    favorites.value = favorites.value.includes(id)
-      ? favorites.value.filter((x) => x !== id)
-      : [...favorites.value, id]
+    const liked = favorites.value.includes(id)
+    notify(liked ? '已取消收藏' : '已添加到我喜欢的音乐')
+    favorites.value = liked ? favorites.value.filter((x) => x !== id) : [...favorites.value, id]
   }
   function putList(id, name, description, theme = '') {
     name = name.trim()
@@ -306,6 +306,43 @@ export const usePlayer = defineStore('player', () => {
     music.notify('已加入播放队列')
     persist()
   }
+  function forgetImports(ids) {
+    const removed = new Set(ids)
+    const keep = (key) => !removed.has(key)
+    music.favorites = music.favorites.filter(keep)
+    for (const list of music.lists)
+      if (list.songIds.some((key) => removed.has(key))) list.songIds = list.songIds.filter(keep)
+    recent.value = recent.value.filter(keep)
+    for (const key of ids) delete listenCounts.value[key]
+    save('listenCounts', listenCounts.value)
+    save('recentTracks', recent.value)
+    pending = pending.filter(keep)
+    for (let i = previous.length - 1; i >= 0; i--)
+      if (removed.has(previous[i])) previous.splice(i, 1)
+    const oldIndex = queue.value.indexOf(id.value)
+    const next = queue.value.slice(oldIndex + 1).find(keep)
+    queue.value = queue.value.filter(keep)
+    if (removed.has(id.value)) {
+      if (!queue.value.length) return clearQueue()
+      const resume = playing.value
+      id.value = next || queue.value[0]
+      position.value = resumeAt = 0
+      seekVersion.value++
+      load()
+      if (resume) play()
+    }
+    persist()
+  }
+  function enqueueMany(ids) {
+    const added = validIds(ids).filter((key) => !queue.value.includes(key))
+    queue.value.push(...added)
+    if (!id.value && added.length) {
+      id.value = added[0]
+      load()
+    }
+    persist()
+    return added.length
+  }
   function remove(key) {
     if (key === id.value) {
       music.notify('请先切换当前曲目')
@@ -357,6 +394,8 @@ export const usePlayer = defineStore('player', () => {
     seek,
     clearQueue,
     enqueue,
+    forgetImports,
+    enqueueMany,
     playNext,
     recent,
     listenCounts,

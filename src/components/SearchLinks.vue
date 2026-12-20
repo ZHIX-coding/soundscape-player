@@ -1,10 +1,12 @@
 <script setup>
-import { computed, inject } from 'vue'
-import { ChevronRight, ListMusic } from 'lucide-vue-next'
+import { computed, inject, ref } from 'vue'
+import BatchManager from './BatchManager.vue'
+import { ChevronRight, ListMusic, ListChecks } from 'lucide-vue-next'
 import { normalizeSearch } from '../search'
 import { useMusic } from '../stores/music'
 import { featuredArt } from '../data/artistArt'
 import { useSearchHistory } from '../stores/searchHistory'
+const managing = ref(false)
 const props = defineProps({
   query: { type: String, required: true },
   matches: { type: Array, required: true },
@@ -37,6 +39,10 @@ const links = computed(() => {
 <template>
   <div class="query-links">
     <span role="status">{{ matches.length }} 首</span>
+    <button v-if="matches.length" aria-label="批量管理" data-hint @click="managing = true">
+      <ListChecks :size="16" />
+      <span class="manage-caption">批量管理</span>
+    </button>
     <button v-if="filters.genre" @click="filters.genre = ''">{{ filters.genre }} ×</button>
     <RouterLink
       v-for="item in links"
@@ -50,6 +56,7 @@ const links = computed(() => {
       <ChevronRight :size="14" />
     </RouterLink>
   </div>
+  <BatchManager v-if="managing" :tracks="matches" @close="managing = false" />
 </template>
 <style>
 body:has(.home-gallery .home-results.query-page) .home-topbar,
@@ -66,19 +73,6 @@ body:has(.home-gallery .home-results.query-page) .home-search {
   width: 100%;
   gap: 7px;
   padding-inline: 14px 6px;
-}
-body:has(.query-page .space-field) .home-search {
-  background: #19181bc9;
-  backdrop-filter: blur(22px);
-  border-color: #ffffff24;
-  box-shadow: 0 6px 20px #0001;
-  color: white;
-}
-body:has(.query-page .space-field) .home-search :is(input, svg, .home-filter-trigger) {
-  color: inherit;
-}
-body:has(.query-page .space-field) .home-search > button:hover {
-  background: #ffffff18;
 }
 .query-links {
   position: fixed;
@@ -98,9 +92,6 @@ body:has(.query-page .space-field) .home-search > button:hover {
   white-space: nowrap;
   color: #585854;
 }
-.query-page:has(.space-field) .query-links {
-  color: #fff;
-}
 .query-links > * {
   flex: none;
 }
@@ -117,14 +108,6 @@ body:has(.query-page .space-field) .home-search > button:hover {
 .query-links button {
   padding: 7px 10px;
 }
-.query-page:has(.space-field) .query-links > * {
-  background: #171618a6;
-  backdrop-filter: blur(14px);
-}
-.query-page:has(.space-field) .query-links span {
-  padding: 7px 12px;
-  border-radius: 18px;
-}
 .query-links a:hover {
   opacity: 0.8;
 }
@@ -140,24 +123,11 @@ body:has(.query-page .space-field) .home-search > button:hover {
   object-fit: cover;
   border-radius: 50%;
 }
-.query-page .space-field .space-pan .space-grid {
-  padding-top: max(var(--query-offset), calc(50dvh - var(--size) * 1.28));
-}
-.query-page .space-field.short .space-pan .space-grid {
-  padding-top: max(var(--query-offset), calc(50dvh - var(--size) / 2));
-}
-.query-page .space-field.pair .space-pan .space-grid {
-  padding-top: max(var(--query-offset), calc(50dvh - var(--size)));
-}
 .query-page .track-views:not(:has(.space-field)) {
   padding-top: var(--query-offset);
 }
-.query-page :is(.space-song, .home-result) {
+.query-page .home-result {
   scroll-margin-block: var(--query-offset) 112px;
-}
-.query-page .space-song:focus-visible {
-  outline: 3px solid white;
-  outline-offset: -4px;
 }
 .query-empty {
   display: flex;
@@ -212,11 +182,11 @@ body:has(.query-page .space-field) .home-search > button:hover {
     left: 57px;
     top: max(12px, env(safe-area-inset-top));
     transform: none;
-    width: calc(100% - 160px);
+    width: calc(100% - 112px);
   }
   body:has(.home-gallery .home-results.query-page) .home-search {
     gap: 1px;
-    padding-inline: 10px 3px;
+    padding-inline: 3px;
     min-height: 42px;
   }
   body:has(.home-gallery .home-results.query-page) .home-search > svg {
@@ -233,7 +203,7 @@ body:has(.query-page .space-field) .home-search > button:hover {
   }
   body:has(.home-gallery .home-results.query-page) .home-filter-panel {
     width: calc(100vw - 32px);
-    right: -91px;
+    right: -43px;
   }
   .query-page .floating-tools {
     inset-inline: 8px;
@@ -257,5 +227,9 @@ body:has(.query-page .space-field) .home-search > button:hover {
   .query-page {
     --query-offset: calc(108px + env(safe-area-inset-top));
   }
+}
+@media (hover: hover) and (pointer: fine) {
+  .query-links .manage-caption { display: none; }
+  .query-links button[aria-label] { justify-content: center; min-width: 38px; }
 }
 </style>
