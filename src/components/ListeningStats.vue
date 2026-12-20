@@ -116,9 +116,9 @@ const topArtist = computed(() => {
             <b>{{ song.title }}</b>
             <small>{{ song.artist }}</small>
           </span>
-          <span v-if="player.listenCounts[song.id]" class="play-badge">
+          <small v-if="player.listenCounts[song.id]" class="play-count">
             {{ player.listenCounts[song.id] }} 次
-          </span>
+          </small>
           <Play :size="16" />
         </button>
       </div>
@@ -134,13 +134,13 @@ const topArtist = computed(() => {
           class="recent-row"
           @click="emit('play', song)"
         >
-          <span class="rank-num" :class="{ podium: index < 3 }">{{ index + 1 }}</span>
+          <em class="rank-num" :class="{ podium: index < 3 }">{{ index + 1 }}</em>
           <img :src="song.cover" alt="" loading="lazy" />
           <span class="stats-meta">
             <b>{{ song.title }}</b>
             <small>{{ song.artist }}</small>
           </span>
-          <span class="play-badge">{{ count }} 次</span>
+          <small class="play-count">{{ count }} 次</small>
           <Play :size="16" />
         </button>
       </div>
@@ -287,12 +287,17 @@ const topArtist = computed(() => {
   color: var(--label-ink);
 }
 
+.stats-list .recent-row:hover {
+  filter: none;
+}
+
 .rank-num {
   width: 22px;
   height: 22px;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
+  flex: none;
+  font-style: normal;
   border-radius: 50%;
   font-size: 12.5px;
   font-weight: 650;
@@ -304,14 +309,12 @@ const topArtist = computed(() => {
   color: var(--podium-ink);
 }
 
-.play-badge {
-  flex-shrink: 0;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--badge-bg);
-  color: var(--badge-ink);
-  font-size: 12px;
-  font-weight: 550;
+.play-count {
+  flex: none;
+  color: var(--label-ink);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .stats-empty {
