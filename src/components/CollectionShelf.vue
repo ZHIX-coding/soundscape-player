@@ -1,6 +1,7 @@
 <script setup>
-import { ref, watchPostEffect, computed } from 'vue'
-import { Disc3, Heart, Plus } from 'lucide-vue-next'
+import { ref, watchPostEffect, computed, onUnmounted } from 'vue'
+import PlaylistArtwork from './PlaylistArtwork.vue'
+import { Plus } from 'lucide-vue-next'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 const props = defineProps({
   collections: { type: Array, required: true },
@@ -9,16 +10,16 @@ const props = defineProps({
 const emit = defineEmits(['select', 'create'])
 const rail = ref(null)
 const index = computed(() => props.collections.findIndex((c) => c.id === props.activeId))
-const cards = computed(() =>
-  props.collections.map((item) => {
-    const art = [...new Set(item.tracks.map((t) => t.cover).filter(Boolean))]
-    return { ...item, art: art.slice(0, art.length >= 4 ? 4 : 1) }
-  }),
-)
-watchPostEffect(() => {
-  const box = rail.value
+function center(box) {
   const button = box?.children[index.value]
   if (button) box.scrollLeft = button.offsetLeft - (box.clientWidth - button.offsetWidth) / 2
+}
+const observer = new ResizeObserver(() => center(rail.value))
+onUnmounted(() => observer.disconnect())
+watchPostEffect(() => {
+  observer.disconnect()
+  if (rail.value) observer.observe(rail.value)
+  center(rail.value)
 })
 function step(delta) {
   const item = props.collections[index.value + delta]
@@ -28,34 +29,34 @@ function step(delta) {
 <template>
   <div class="shelf-heading">
     <h2>我的歌单</h2>
-    <button class="collection-button" @click="emit('create')">
+    <button
+      aria-label="新建歌单"
+      title="新建歌单"
+      class="collection-button"
+      @click="emit('create')"
+    >
       <Plus />
-      新建歌单
     </button>
   </div>
   <nav
     ref="rail"
-    v-horizontal-swipe="{ step, enabled: () => cards.length > 1 }"
+    v-horizontal-swipe="{ step, enabled: () => collections.length > 1 }"
     class="playlist-rail"
     aria-label="我的歌单"
     @keydown.left.prevent="step(-1)"
     @keydown.right.prevent="step(1)"
   >
     <button
-      v-for="item in cards"
+      v-for="item in collections"
       :key="item.id"
       :aria-pressed="activeId === item.id"
       @click="emit('select', item.id)"
     >
-      <span
-        class="playlist-art"
-        :class="{ mosaic: item.art.length === 4, liked: item.id === 'favorites' }"
-      >
-        <Heart v-if="item.id === 'favorites'" fill="currentColor" />
-        <template v-else-if="item.art.length">
-          <img v-for="cover in item.art" :key="cover" :src="cover" alt="" draggable="false" />
-        </template>
-        <Disc3 v-else />
+      <span class="vinyl-stack">
+        <i />
+        <i />
+        <i />
+        <PlaylistArtwork :item="item" />
       </span>
       <span>
         <b>{{ item.name }}</b>
@@ -80,7 +81,10 @@ function step(delta) {
   font-size: 22px;
 }
 .shelf-heading button {
-  border-radius: 30px;
+  border-radius: 50%;
+  width: 42px;
+  padding: 0;
+  background: white;
 }
 .playlist-rail {
   position: relative;
@@ -89,28 +93,61 @@ function step(delta) {
   scrollbar-width: thin;
   touch-action: pan-y pinch-zoom;
   padding: 4px 1px 16px;
-  margin-bottom: 18px;
+  margin-bottom: 4px;
   scroll-behavior: smooth;
 }
 .playlist-rail button {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px;
-  width: 248px;
+  width: clamp(154px, 17vw, 225px);
+  padding: 8px 4px;
   text-align: left;
-  border-radius: 16px;
-  border: 1px solid #17171414;
-  transition: background 0.2s;
   transform: translateX(var(--swipe-x, 0px));
 }
-.playlist-rail button:hover {
-  background: #ecece9;
+.vinyl-stack {
+  display: block;
+  position: relative;
+  width: 78%;
+  aspect-ratio: 1;
+  margin: 0 0 18px;
+  isolation: isolate;
 }
-.playlist-rail button[aria-pressed='true'] {
-  background: #252524;
-  color: white;
+.vinyl-stack i {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #0004 0 1px, transparent 1px 3px),
+    conic-gradient(#111, #555 14%, #111 30%, #232323 55%, #737373 69%, #171717 80%, #111);
+  box-shadow:
+    1px 3px 5px #0006,
+    inset -1px 0 #fff5;
+  transition: transform 0.46s ease;
+}
+.vinyl-stack i:nth-child(1) {
+  transform: translate(31%, -4%);
+}
+.vinyl-stack i:nth-child(2) {
+  transform: translate(21%, -1%);
+}
+.vinyl-stack i:nth-child(3) {
+  transform: translate(11%, 2%);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .playlist-rail button:hover i:first-child {
+    transform: translate(36%, -4%) rotate(21deg);
+  }
+  .playlist-rail button:hover i:nth-child(2) {
+    transform: translate(24%, -2%) rotate(13deg);
+  }
+}
+.playlist-rail button[aria-pressed='true'] b::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 7px 2px 0;
 }
 .playlist-rail b {
   font-size: 16px;
@@ -127,34 +164,9 @@ function step(delta) {
   margin-top: 6px;
 }
 .playlist-art {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 84px;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #d3dbcb, #758a84);
-  color: white;
-}
-.playlist-art svg {
-  color: white;
-  width: 40%;
-  height: 40%;
-}
-.playlist-art.liked svg {
-  fill: white;
-}
-.playlist-art.liked {
-  background: linear-gradient(140deg, #f5a49e, #c74f61);
-}
-.playlist-art.mosaic {
-  grid-template-columns: 1fr 1fr;
-}
-.playlist-art img {
   width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
+  border-radius: 5%;
+  box-shadow: 0 8px 17px -7px #26191055;
 }
 @media (max-width: 767px) {
   .shelf-heading,
@@ -169,13 +181,11 @@ function step(delta) {
     margin-bottom: 6px;
   }
   .playlist-rail button {
-    width: 174px;
+    width: 145px;
     gap: 9px;
     padding: 7px;
   }
-  .playlist-art {
-    width: 54px;
-  }
+
   .playlist-rail b {
     font-size: 14px;
   }

@@ -15,6 +15,7 @@ export const useMusic = defineStore('music', () => {
       .filter((p) => isRecord(p) && typeof p.id === 'string' && typeof p.name === 'string')
       .map((p) => ({
         ...p,
+        theme: typeof p.theme === 'string' ? p.theme : '',
         songIds: validIds(p.songIds),
         description: typeof p.description === 'string' ? p.description : '',
       })),
@@ -39,18 +40,19 @@ export const useMusic = defineStore('music', () => {
       ? favorites.value.filter((x) => x !== id)
       : [...favorites.value, id]
   }
-  function putList(id, name, description) {
+  function putList(id, name, description, theme = '') {
     name = name.trim()
     if (!name) return '请输入歌单名称'
     if (name.length > 24) return '歌单名称最多 24 个字符'
     if (lists.value.some((p) => p.id !== id && p.name.toLowerCase() === name.toLowerCase()))
       return '已有同名歌单，请换一个名称'
     const list = lists.value.find((p) => p.id === id)
-    if (list) Object.assign(list, { name, description: description.trim() })
+    if (list) Object.assign(list, { name, theme, description: description.trim() })
     else
       lists.value.push({
         id: crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2),
         name,
+        theme,
         description: description.trim(),
         songIds: [],
       })

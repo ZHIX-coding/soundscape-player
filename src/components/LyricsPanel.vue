@@ -14,7 +14,8 @@ const appearance = useAppearance()
 const lines = ref(null)
 const { lyrics, active, wordIndex, gap, upcoming, contextOnly, paintWord, motionAllowed } =
   useLyricClock(lines)
-const cinema = computed(() => appearance.lyrics === 'cinema')
+const props = defineProps({ immersive: Boolean })
+const cinema = computed(() => props.immersive)
 const lengths = computed(() =>
   lyrics.value.map((line) => {
     const width = [...line.text].reduce(
@@ -287,7 +288,7 @@ onUnmounted(() => {
     <InterludeCue v-if="!cinema" :visible="!!gap" announce />
     <button v-if="browsing" class="resume-lyrics" @click="resume">
       <LocateFixed />
-      {{ gap || active < 0 ? '回到播放' : '回到当前句' }}
+      回到当前句
     </button>
   </div>
 </template>

@@ -21,7 +21,7 @@ import {
 import { playerFromQueue, queueFromPlayer, queueLocation } from '../browseOrigin'
 import { usePlayer, useMusic } from '../stores/music'
 import { songs } from '../data/songs'
-import { isLyricCredit } from '../data/lrc'
+import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import Modal from './Modal.vue'
@@ -36,12 +36,11 @@ function previewSeek(event) {
   const range = event.currentTarget.getBoundingClientRect()
   const x = Math.min(range.right, Math.max(range.left, event.clientX))
   const at = (p.duration * (x - range.left)) / range.width
-  const line = p.song.lyrics.findLast((line) => line.start <= at && !isLyricCredit(line))
   const bounds = event.currentTarget.closest('footer').getBoundingClientRect()
   preview.value = {
     at,
     x: Math.min(bounds.width - 84, Math.max(84, x - bounds.left)),
-    text: line && at <= (line.end ?? line.start + 8) ? line.text : '',
+    text: lyricAt(p.song.lyrics, at),
   }
 }
 const confirmingClear = ref(false)

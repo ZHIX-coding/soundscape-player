@@ -1,12 +1,13 @@
 <script setup>
 import { computed, provide, ref } from 'vue'
-import { Disc3, Music2, MicVocal, ListMusic } from 'lucide-vue-next'
+import { SkipForward, Disc3, Music2, MicVocal, ListMusic } from 'lucide-vue-next'
 import { usePlayer } from '../stores/music'
 import { lyricTimelineKey, useLyricTimeline } from '../useLyricTimeline'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import LyricsPanel from './LyricsPanel.vue'
 
+defineProps({ immersive: Boolean })
 const player = usePlayer()
 const chapterMenu = ref(null)
 const panel = ref(null)
@@ -36,9 +37,15 @@ const chapterOptions = computed(() => {
     })
   return options
 })
+const voiceCue = computed(() => {
+  if (reading.value) return null
+  if (phase.value === 'intro' && firstVoice.value > 4) return firstVoice.value
+  if (phase.value === 'break') return lines.value[gap.value.nextIndex]?.start
+  return null
+})
 function go(at) {
   if (panel.value?.browsing) panel.value.toggleBrowse()
-  chapterMenu.value.open = false
+  if (chapterMenu.value) chapterMenu.value.open = false
   player.seek(at)
 }
 defineExpose({
@@ -50,6 +57,24 @@ defineExpose({
 
 <template>
   <div
+    v-if="!immersive"
+    v-horizontal-swipe="{ step: player.step, enabled: () => player.queue.length > 1 }"
+    class="now-content"
+    :class="{ swipeable: player.queue.length > 1 }"
+  >
+    <div class="now-album">
+      <img :src="song.cover" alt="" draggable="false" />
+      <div class="now-meta">
+        <h1>{{ song.title }}</h1>
+        <p>{{ song.artist }}</p>
+      </div>
+    </div>
+    <LyricsPanel v-if="lines.length" ref="panel" />
+    <div v-else-if="song.plainLyrics" class="plain-lyrics" tabindex="0">{{ song.plainLyrics }}</div>
+    <p v-else class="no-lyrics">{{ song.vocal ? '暂无歌词' : '纯音乐' }}</p>
+  </div>
+  <div
+    v-else
     class="cinema"
     :class="{ 'cinema-reading': reading, 'cinema-spinning': player.playing }"
     :data-phase="phase"
@@ -80,37 +105,55 @@ defineExpose({
             }[phase]
           }}
         </span>
-        <h1>{{ song.title }}</h1>
+        <h1 :title="song.title">{{ song.title }}</h1>
         <p>{{ song.artist }}</p>
+        <button v-if="voiceCue" class="voice-cue" aria-label="跳过器乐段" @click="go(voiceCue)">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="14" />
+            <circle
+              cx="16"
+              cy="16"
+              r="14"
+              pathLength="1"
+              stroke-dasharray="1"
+              :stroke-dashoffset="
+                Math.max(0, (voiceCue - player.position) / (voiceCue - (gap?.start ?? 0)))
+              "
+            />
+          </svg>
+          <SkipForward :size="13" />
+          跳过{{ phase === 'intro' ? '前奏' : '间奏' }}
+          <small>{{ time(Math.max(0, Math.ceil(voiceCue - player.position))) }}</small>
+        </button>
       </div>
       <div v-if="lines.length || song.plainLyrics" class="cinema-words" :inert="!reading">
-        <LyricsPanel v-if="lines.length" ref="panel" />
+        <LyricsPanel v-if="lines.length" ref="panel" immersive />
         <div v-else class="plain-lyrics" tabindex="0" aria-label="歌词">{{ song.plainLyrics }}</div>
       </div>
     </div>
-    <Teleport defer to=".now-header .now-tools">
-      <details
-        v-if="chapterOptions.length > 1"
-        ref="chapterMenu"
-        class="chapter-menu"
-        @keydown.esc="chapterMenu.open = false"
-        @focusout="!chapterMenu.contains($event.relatedTarget) && (chapterMenu.open = false)"
-      >
-        <summary class="now-tool" aria-label="段落跳转" title="段落跳转"><ListMusic /></summary>
-        <nav class="cinema-chapters" aria-label="段落跳转">
-          <button
-            v-for="item in chapterOptions"
-            :key="item.id"
-            :aria-current="phase === item.id ? 'true' : undefined"
-            :aria-label="'跳到' + item.label"
-            @click="go(item.at)"
-          >
-            <component :is="item.icon" :size="14" />
-            {{ item.label }}
-            <small>{{ time(item.at) }}</small>
-          </button>
-        </nav>
-      </details>
-    </Teleport>
   </div>
+  <Teleport defer to=".now-header .now-tools">
+    <details
+      v-if="chapterOptions.length > 1"
+      ref="chapterMenu"
+      class="chapter-menu"
+      @keydown.esc="chapterMenu.open = false"
+      @focusout="!chapterMenu.contains($event.relatedTarget) && (chapterMenu.open = false)"
+    >
+      <summary class="now-tool" aria-label="段落跳转" title="段落跳转"><ListMusic /></summary>
+      <nav class="cinema-chapters" aria-label="段落跳转">
+        <button
+          v-for="item in chapterOptions"
+          :key="item.id"
+          :aria-current="phase === item.id ? 'true' : undefined"
+          :aria-label="'跳到' + item.label"
+          @click="go(item.at)"
+        >
+          <component :is="item.icon" :size="14" />
+          {{ item.label }}
+          <small>{{ time(item.at) }}</small>
+        </button>
+      </nav>
+    </details>
+  </Teleport>
 </template>

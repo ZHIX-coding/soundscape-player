@@ -66,11 +66,12 @@
   max-width: none;
 }
 .queue-wall {
-  --wall-gap: clamp(5px, 0.65vw, 10px);
+  --wall-gap: clamp(3px, 0.32vw, 6px);
   --wall-teal: #8be6d1;
-  position: relative;
+  position: fixed;
+  inset: 0;
   height: 100dvh;
-  background: var(--room-bg);
+  background: #181618;
   overflow: hidden;
 }
 .wall-header {
@@ -88,7 +89,7 @@
   place-items: center;
   width: 46px;
   height: 46px;
-  border: 1px solid #fff0ea30;
+  border: none;
   border-radius: 50%;
   color: #fff2eb;
   background: var(--room-glass);
@@ -101,6 +102,9 @@
 .wall-viewport {
   --wall-controls-space: 76;
   container-type: size;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
   height: 100%;
   overflow: auto;
   overflow-anchor: none;
@@ -113,7 +117,8 @@
 }
 .wall-grid {
   --wall-feature: min(68cqh, 46vw, 610px);
-  --wall-row-height: calc((var(--wall-feature) - 2 * var(--wall-gap)) / 3);
+  width: calc(100% * var(--zoom));
+  --wall-row-height: calc((var(--wall-feature) * var(--zoom) - 2 * var(--wall-gap)) / 3);
   --wall-row-step: calc(var(--wall-row-height) + var(--wall-gap));
   --wall-col-step: calc((100% + var(--wall-gap)) / var(--wall-columns));
   --wall-end-space: max(
@@ -172,7 +177,7 @@
   height: var(--wall-row-height);
   overflow: hidden;
   border-radius: 3px;
-  border: 1px solid #eee3f011;
+  border: none;
   background-image:
     linear-gradient(var(--repeat-shade, #17141a91), var(--repeat-shade, #17141a91)),
     var(--repeat-image);
@@ -197,7 +202,7 @@
   overflow: hidden;
   min-width: 0;
   min-height: 0;
-  border: 1px solid #fff0ea1e;
+  border: none;
   border-radius: 3px;
   background: #211d2370;
   isolation: isolate;
@@ -238,16 +243,7 @@
 .wall-tile:has(.wall-pick:is(:hover, :focus-visible)) img {
   opacity: 0.94;
 }
-.wall-index {
-  position: absolute;
-  inset: 9px auto auto 9px;
-  padding: 4px 6px;
-  color: #f6e8e1;
-  background: #160e13b3;
-  border-radius: 4px;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
+
 .wall-tile-label {
   display: grid;
   position: absolute;
@@ -505,7 +501,7 @@
   z-index: 8;
   right: max(17px, env(safe-area-inset-right));
   border-radius: 50%;
-  border: 1px solid #fff0ea30;
+  border: none;
   background: var(--room-glass);
   width: 47px;
   height: 47px;
@@ -520,10 +516,10 @@
 .dock.queue-dock {
   left: max(15px, env(safe-area-inset-left));
   right: auto;
-  width: min(340px, calc(100% - 81px));
+  width: min(268px, calc(100% - 81px));
   transform: none;
   display: block;
-  border: 1px solid #fff0ea35;
+  border: none;
   background: var(--room-glass);
   padding: 7px 10px;
   pointer-events: auto;
@@ -587,7 +583,7 @@
     --wall-feature: min(65cqh, 90vw);
   }
   .wall-current {
-    margin-inline: max(9px, 3vw);
+    margin-inline: 0;
   }
   .wall-tile-label {
     inset: auto 7px 7px;
@@ -708,4 +704,40 @@
 }
 .queue-panel-empty .pill {
   min-height: 44px;
+}
+
+:root:has(.queue-wall),
+body:has(.queue-wall) {
+  background: #181618;
+  overflow: hidden;
+}
+.wall-viewport:active,
+.wall-pick:active {
+  cursor: grabbing;
+}
+.wall-viewport img {
+  pointer-events: none;
+}
+.dock.queue-dock {
+  background: #17161ad9;
+  color: #fff;
+}
+
+.dock.queue-dock .dock-track {
+  justify-content: flex-start;
+  margin: 0;
+  gap: 9px;
+}
+.dock.queue-dock .dock-controls {
+  justify-content: flex-start;
+  width: 100%;
+}
+.dock.queue-dock .dock-track > svg {
+  display: none;
+}
+.dock.queue-dock .dock-track img {
+  flex: none;
+}
+.dock.queue-dock .dock-track :is(small, b) {
+  text-align: left;
 }

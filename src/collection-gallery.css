@@ -670,3 +670,77 @@
     padding-bottom: 32px;
   }
 }
+
+.collection-focus :is(.collection-button, .collection-icon):not(.collection-primary) {
+  background: #ffffff9e;
+  border-color: #17171512;
+}
+.collection-focus :is(.collection-button, .collection-icon):not(.collection-primary):hover {
+  background: white;
+}
+.collection-start {
+  padding: 10px 0;
+}
+.collection-start h3 {
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.collection-start > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 20px;
+}
+.collection-start button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 8px;
+  border-radius: 12px;
+}
+.collection-start button:hover {
+  background: white;
+}
+.collection-start img {
+  width: 54px;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.collection-start span {
+  min-width: 0;
+}
+.collection-start :is(b, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.collection-start small {
+  margin-top: 4px;
+  color: var(--collection-muted);
+}
+.collection-start svg {
+  margin-left: auto;
+  width: 18px;
+  flex: none;
+}
+@media (max-width: 850px) {
+  .collection-start > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .collection-focus h1 {
+    font-size: clamp(21px, 5vw, 30px);
+  }
+  .collection-focus [aria-live] {
+    align-self: center;
+  }
+  .collection-focus .collection-tools {
+    grid-column: 1/-1;
+  }
+  .collection-start > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

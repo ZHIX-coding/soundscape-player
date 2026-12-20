@@ -23,7 +23,7 @@ const browsing = computed(() => !['/queue', '/player'].includes(route.path))
 const filters = reactive({ genre: '', order: '' })
 provide('filters', filters)
 provide('artistView', reactive({ slide: 0, followed: false, byCount: false }))
-provide('discovery', reactive({ focus: '', list: false }))
+provide('discovery', reactive({ focus: '' }))
 const activeCollection = ref(read('activeCollection', 'favorites'))
 watch(activeCollection, (id) => {
   searches.delete('/my')

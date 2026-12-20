@@ -60,3 +60,8 @@ export async function readLyrics(file) {
   if (!lyrics.length) throw new Error('歌词里没有找到时间标签，例如 [00:12.30]。')
   return lyrics
 }
+
+export function lyricAt(lyrics, at) {
+  const line = lyrics?.findLast((line) => line.start <= at && !isLyricCredit(line))
+  return line && at <= (line.end ?? line.words?.at(-1)?.end ?? line.start + 8) ? line.text : ''
+}

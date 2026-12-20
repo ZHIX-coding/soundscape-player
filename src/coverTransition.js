@@ -82,20 +82,25 @@ export function installCoverTransition(router) {
       // Let the first stage layout paint before starting the shared cover clock.
       hide.pause()
       move.pause()
-      let start = requestAnimationFrame(() => {
-        start = requestAnimationFrame(() => {
-          hide.play()
-          move.play()
-        })
-      })
+      let elapsed = 0
+      let previous
+      function advance(now) {
+        elapsed += Math.min(32, now - (previous ?? now))
+        previous = now
+        hide.currentTime = elapsed
+        move.currentTime = elapsed
+        if (elapsed >= timing.duration) cleanup()
+        else start = requestAnimationFrame(advance)
+      }
+      let start = requestAnimationFrame(advance)
       const cleanup = () => {
         cancelAnimationFrame(start)
+        move.cancel()
         copy.remove()
         hide.cancel()
         if (cancel === cleanup) cancel = null
       }
       cancel = cleanup
-      move.onfinish = move.oncancel = cleanup
       break
     }
   })

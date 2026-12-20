@@ -167,7 +167,8 @@ onUnmounted(() => {
     aria-label="正在播放"
     :class="{
       'controls-quiet': quiet && immersive,
-      ['layout-' + appearance.lyrics]: true,
+      ['layout-' + (appearance.lyrics === 'cinema' && !immersive ? 'split' : appearance.lyrics)]:
+        true,
       'artwork-background': appearance.background !== 'color',
       'photo-background': appearance.background === 'cover',
       'album-stage': appearance.background === 'album',
@@ -219,7 +220,12 @@ onUnmounted(() => {
         </button>
       </div>
     </header>
-    <CinemaStage v-if="appearance.lyrics === 'cinema'" :key="p.id" ref="lyricPanel" />
+    <CinemaStage
+      v-if="appearance.lyrics === 'cinema'"
+      :key="p.id"
+      ref="lyricPanel"
+      :immersive="immersive"
+    />
     <div
       v-else
       v-horizontal-swipe="{ step: p.step, enabled: canSwipe }"

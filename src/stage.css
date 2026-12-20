@@ -325,8 +325,7 @@ body:has(.now-playing.controls-quiet) .dock.now-dock:focus-within {
   --browse-height: max(0px, calc(100cqh - 54px));
   height: var(--browse-height);
   mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 8px), transparent);
-  padding-block: calc(var(--browse-height) * var(--lyric-anchor) / 100)
-    calc(var(--browse-height) * (100 - var(--lyric-anchor)) / 100);
+  padding-block: 12px 26px;
   padding-inline: clamp(8px, 3%, 20px);
   scroll-padding-block: 12px;
 }

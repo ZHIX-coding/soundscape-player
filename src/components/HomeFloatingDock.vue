@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next'
 import { queueLocation } from '../browseOrigin'
 import { vHorizontalSwipe } from '../horizontalSwipe'
+import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
 import { useMusic, usePlayer } from '../stores/music'
 
@@ -62,6 +63,10 @@ const tooltipTime = computed(() =>
   hoverRatio.value === null ? player.position : hoverRatio.value * duration.value,
 )
 
+const previewLine = computed(() =>
+  hoverRatio.value === null ? '' : lyricAt(player.song?.lyrics, tooltipTime.value),
+)
+watch(() => player.id, clearSeekHover)
 function trackSeekHover(event) {
   if (!duration.value) return
   const rect = event.currentTarget.getBoundingClientRect()
@@ -194,8 +199,11 @@ function clearSeekHover() {
       }"
       @pointermove="trackSeekHover"
       @pointerleave="clearSeekHover"
+      @pointercancel="clearSeekHover"
+      @pointerup="$event.pointerType === 'touch' && clearSeekHover()"
     >
       <span v-if="duration" class="home-seek-tip" aria-hidden="true">
+        <b v-if="previewLine">{{ previewLine }}</b>
         {{ time(tooltipTime) }} / {{ time(duration) }}
       </span>
       <input

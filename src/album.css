@@ -304,3 +304,131 @@
     color: CanvasText;
   }
 }
+
+.album-stage .cinema:not(.cinema-reading) .cinema-titles h1 {
+  line-height: 1.12;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+}
+.album-stage .cinema:not(.cinema-reading) .cinema-titles p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.album-stage .cinema-disc:after {
+  content: '';
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 48deg,
+    transparent 0deg,
+    #fff3 16deg,
+    transparent 29deg 180deg,
+    #fff2 206deg,
+    transparent 224deg
+  );
+  animation: disc-glint 6s ease-in-out infinite alternate paused;
+}
+@keyframes disc-glint {
+  to {
+    transform: rotate(46deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-in-motion:not(.reduce-motion) .cinema-disc:after {
+    animation-play-state: running;
+  }
+}
+.voice-cue {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: clamp(16px, 4dvh, 40px);
+  padding: 6px 12px 6px 0;
+  min-height: 44px;
+  border-radius: 24px;
+  color: #fff9;
+  font-size: 14px;
+  transition:
+    color 0.25s,
+    background 0.25s;
+}
+.voice-cue:is(:hover, :focus-visible) {
+  color: white;
+  background: #fff1;
+}
+.voice-cue svg:first-child {
+  width: 32px;
+  height: 32px;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.voice-cue circle:first-child {
+  opacity: 0.25;
+}
+.voice-cue circle + circle {
+  stroke: white;
+  transition: stroke-dashoffset 0.25s linear;
+}
+.voice-cue svg + svg {
+  position: absolute;
+  left: 10px;
+  fill: currentColor;
+}
+.voice-cue small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px), (max-height: 620px) {
+  .voice-cue {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+  .album-stage .cinema:not(.cinema-reading) .cinema-titles h1 {
+    -webkit-line-clamp: 2;
+  }
+}
+@media (max-height: 690px) and (orientation: portrait), (max-height: 455px) {
+  .voice-cue {
+    display: none;
+  }
+}
+
+.layout-cinema.album-stage:has(.cinema-reading)::after {
+  background:
+    radial-gradient(ellipse at center, #09071366, transparent 68%),
+    linear-gradient(180deg, #08080973, #08080930 34%, #08080944 60%, #080809a6);
+}
+.album-stage
+  .cinema-words
+  .lyrics-panel:not(.is-browsing)
+  button[data-offset='1']:not(:hover, :focus-visible) {
+  opacity: 0.51;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .album-stage:not(.reduce-motion)
+    .cinema-reading
+    .cinema-words
+    .lyrics-panel:not(.is-browsing)
+    .now
+    .lyric-text {
+    animation: voice-focus 0.48s ease-out;
+  }
+  @keyframes voice-focus {
+    from {
+      filter: blur(1.6px);
+      opacity: 0.7;
+    }
+    to {
+      filter: blur(0);
+      opacity: 1;
+    }
+  }
+}

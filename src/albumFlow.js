@@ -28,10 +28,16 @@ export function createFlow(canvas) {
  vec2 q=p+.24*vec2(sin(4.*p.y+phase),cos(3.*p.x-phase*.83));
  q+=.13*vec2(cos(5.*q.y-phase*.7),sin(4.*q.x+phase));
  vec3 pigment=texture2D(sleeve,.5+q*.58).rgb;
- float fold=sin(5.*q.x-3.*q.y+phase);
- float light=.36+.28*fold+.14*pulse;
- vec3 ink=mix(vec3(.045,.038,.065),pigment*pigment,light);
- gl_FragColor=vec4(ink+.08*pigment,1.);
+ // A moving contour through the cover, with a narrow crest and a softer reverse side.
+ float wave=p.y+.36*sin(p.x*3.8+phase*.8)+.12*sin(6.*q.x-phase*.65);
+ float ridge=wave+.07*cos(q.y*6.+phase)+pulse*.026;
+ float crest=exp(-abs(ridge)*14.);
+ float sheen=exp(-abs(ridge+.13)*6.);
+ vec3 edge=texture2D(sleeve,.5-q.yx*.55).rgb;
+ float light=.24+.18*sin(5.*q.x-3.*q.y+phase)+.19*smoothstep(-.06,.22,ridge);
+ vec3 ink=mix(vec3(.035,.026,.065),pigment*pigment,light);
+ vec3 silk=mix(pigment,edge,.62)*(.56*crest+.34*sheen);
+ gl_FragColor=vec4(ink+silk+.12*crest+.06*pigment,1.);
  }`,
   )
   gl.linkProgram(program)
@@ -55,7 +61,7 @@ export function createFlow(canvas) {
   map.width = map.height = 8
   const ctx = map.getContext('2d')
   ctx.imageSmoothingQuality = 'high'
-  ctx.filter = 'blur(1px)'
+  ctx.filter = 'blur(0.55px)'
   return {
     upload(image) {
       try {

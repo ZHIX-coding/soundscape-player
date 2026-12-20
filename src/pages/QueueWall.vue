@@ -14,7 +14,7 @@ import { useRoute } from 'vue-router'
 import TrackActions from '../components/TrackActions.vue'
 import QueueLyrics from '../components/QueueLyrics.vue'
 import { songs } from '../data/songs'
-import { vHorizontalSwipe } from '../horizontalSwipe'
+import { useWallGestures } from '../wallGestures'
 import { playerFromQueue, queueLocation } from '../browseOrigin'
 import { useAppearance } from '../stores/appearance'
 import { queueTilePositions } from '../queueTilePositions'
@@ -60,8 +60,7 @@ const progress = computed(() =>
 )
 const timeLabel = computed(() => time(player.position) + ' / ' + time(duration.value))
 const favorite = computed(() => music.favorites.includes(player.id))
-const scrollParent = () => viewport.value
-const canSwipe = () => tracks.value.length > 1
+const { zoom, down, move, up, click, wheel } = useWallGestures(viewport)
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const animations = new Map()
 let revision = 0
@@ -94,6 +93,7 @@ function centerCurrent() {
   const rect = card.getBoundingClientRect()
   const controlsSpace = parseFloat(getComputedStyle(box).getPropertyValue('--wall-controls-space'))
   const center = bounds.top + (box.clientHeight - controlsSpace) / 2
+  box.scrollLeft += rect.left + rect.width / 2 - bounds.left - box.clientWidth / 2
   box.scrollTop += rect.top + rect.height / 2 - center
   return card
 }
@@ -132,6 +132,7 @@ async function focusCurrent({ animate = false, focus = false } = {}) {
   const ticket = ++revision
   const shouldAnimate = animate && !appearance.reduceMotion && !systemMotion.matches
   const before = shouldAnimate ? visibleRects() : null
+  zoom.value = Math.min(zoom.value, columns.value === 3 ? 1 : 1.18)
   await nextTick()
   if (ticket !== revision) return
   stopAnimations()
@@ -167,7 +168,9 @@ onMounted(() => {
     const box = viewport.value
     if (!box) return
     const width = box.clientWidth
-    columns.value = width <= 540 ? 3 : width < 920 ? 6 : 8
+    const nextColumns = width <= 540 ? 3 : width < 920 ? 6 : 8
+    if (nextColumns !== columns.value) zoom.value = nextColumns === 3 ? 1 : 1.18
+    columns.value = nextColumns
     await nextTick()
     if (!grid.value || !viewport.value) return
     const style = getComputedStyle(grid.value)
@@ -202,14 +205,28 @@ onBeforeUnmount(() => {
       </RouterLink>
       <h1 id="wall-heading" class="visually-hidden">拼贴</h1>
     </header>
-    <div ref="viewport" class="wall-viewport" role="region" aria-label="播放队列" tabindex="0">
+    <div
+      ref="viewport"
+      class="wall-viewport"
+      role="region"
+      aria-label="播放队列"
+      tabindex="0"
+      @pointerdown="down"
+      @pointermove="move"
+      @pointerup="up"
+      @pointercancel="up"
+      @lostpointercapture="up"
+      @click.capture="click"
+      @wheel="wheel"
+      @dragstart.prevent
+    >
       <div
         v-if="tracks.length"
         ref="grid"
-        v-horizontal-swipe="{ step: player.step, enabled: canSwipe, scrollParent }"
         class="wall-grid"
         :style="{
           '--wall-columns': columns,
+          '--zoom': zoom,
           '--wall-edge-rows': edgeRows,
         }"
       >
@@ -325,7 +342,6 @@ onBeforeUnmount(() => {
             :aria-label="'播放 ' + song.title"
             @click="choose(song, $event)"
           >
-            <small class="wall-index">{{ index + 1 }}</small>
             <span class="wall-tile-label">
               <b>{{ song.title }}</b>
               <small>{{ song.artist }}</small>

@@ -65,6 +65,17 @@ const trackMatches = (song, value) =>
     .toLowerCase()
     .includes(value)
 
+const suggestions = computed(() => {
+  const seen = new Set()
+  const picks = []
+  for (const song of songs) {
+    if (seen.has(song.artist)) continue
+    seen.add(song.artist)
+    picks.push(song)
+    if (picks.length === 6) break
+  }
+  return picks
+})
 const catalog = computed(() => new Map(songs.map((song) => [song.id, song])))
 const resolveTracks = (ids) => ids.map((id) => catalog.value.get(id)).filter(Boolean)
 const collections = computed(() => [
@@ -179,12 +190,15 @@ function selectCollection(id) {
               <span v-if="query">· 找到 {{ visibleTracks.length }} 首</span>
             </p>
             <p v-if="list?.description">{{ list.description }}</p>
+            <p v-else-if="!active.tracks.length">
+              {{ list ? '从曲库挑选第一首歌。' : '轻点歌曲旁的心形，就能在这里重听。' }}
+            </p>
           </div>
           <div class="collection-tools">
             <button
+              v-if="active.tracks.length"
               type="button"
               class="collection-button collection-primary"
-              :disabled="!active.tracks.length"
               @click="sameQueue ? player.toggle() : play(active.tracks[0].id)"
             >
               <Pause v-if="playingCollection" />
@@ -198,7 +212,21 @@ function selectCollection(id) {
               }}
             </button>
 
-            <button v-if="list" type="button" class="collection-button" @click="panel = 'tracks'">
+            <RouterLink
+              v-if="!list && !active.tracks.length"
+              class="collection-button collection-primary"
+              to="/library"
+            >
+              去发现音乐
+              <ArrowUpRight />
+            </RouterLink>
+            <button
+              v-if="list"
+              type="button"
+              class="collection-button"
+              :class="{ 'collection-primary': !active.tracks.length }"
+              @click="panel = 'tracks'"
+            >
               <ListPlus aria-hidden="true" />
               添加曲目
             </button>
@@ -301,26 +329,24 @@ function selectCollection(id) {
           <h3>没有匹配的曲目</h3>
           <button type="button" class="collection-button" @click="clearSearch">清除搜索</button>
         </div>
-        <div v-else class="collection-empty">
-          <Disc3 v-if="list" aria-hidden="true" />
-          <Heart v-else aria-hidden="true" />
-          <h3>{{ list ? '歌单还没有曲目' : '还没有喜欢的曲目' }}</h3>
-          <p>
-            {{ list ? '从曲库挑选曲目加入歌单。' : '在曲库听到喜欢的歌时，点击播放器上的心形。' }}
-          </p>
-          <button
-            v-if="list"
-            type="button"
-            class="collection-button collection-primary"
-            @click="panel = 'tracks'"
-          >
-            <Plus aria-hidden="true" />
-            添加曲目
-          </button>
-          <RouterLink v-else class="collection-button collection-primary" to="/library">
-            去主页挑歌
-            <ArrowUpRight aria-hidden="true" />
-          </RouterLink>
+        <div v-else-if="songs.length" class="collection-start">
+          <h3>从这些歌曲开始</h3>
+          <div>
+            <button
+              v-for="track in suggestions"
+              :key="track.id"
+              :aria-label="(list ? '加入歌单 ' : '收藏 ') + track.title"
+              @click="list ? music.add(list.id, track.id) : favorite(track.id)"
+            >
+              <img :src="track.cover" alt="" />
+              <span>
+                <b>{{ track.title }}</b>
+                <small>{{ track.artist }}</small>
+              </span>
+              <Plus v-if="list" />
+              <Heart v-else />
+            </button>
+          </div>
         </div>
       </section>
     </div>
