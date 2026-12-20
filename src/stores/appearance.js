@@ -12,7 +12,8 @@ export const lyricLayouts = [
 ]
 
 export const backgroundStyles = [
-  { id: 'album', label: '封面光影' },
+  { id: 'album', label: '柔焦' },
+  { id: 'spectrum', label: '声波' },
   { id: 'color', label: '取色' },
   { id: 'cover', label: '封面' },
   { id: 'refraction', label: '折射' },

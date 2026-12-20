@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Check, ListPlus, Plus, Trash2 } from 'lucide-vue-next'
 import { useMusic, usePlayer } from '../stores/music'
 import Modal from './Modal.vue'
@@ -9,6 +9,7 @@ const props = defineProps({ song: { type: Object, required: true }, removable: B
 const emit = defineEmits(['close', 'remove'])
 const music = useMusic()
 const player = usePlayer()
+const activeCollection = inject('activeCollection')
 const creating = ref(false)
 let trigger
 onMounted(() => {
@@ -18,6 +19,7 @@ onBeforeUnmount(() => trigger?.focus({ preventScroll: true }))
 
 function addTo(id) {
   music.add(id, props.song.id)
+  activeCollection.value = id
   emit('close')
 }
 function enqueue() {

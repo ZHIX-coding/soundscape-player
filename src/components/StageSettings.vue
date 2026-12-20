@@ -46,9 +46,15 @@ const emit = defineEmits(['close'])
         </div>
       </fieldset>
     </div>
-    <label v-if="appearance.background === 'album'" class="album-glow-control">
-      <span>光晕强度</span>
-      <input v-model.number="appearance.glow" type="range" min="0" max="100" aria-label="光晕强度" />
+    <label v-if="appearance.background === 'album'" class="album-brightness-control">
+      <span>背景亮度</span>
+      <input
+        v-model.number="appearance.glow"
+        type="range"
+        min="0"
+        max="100"
+        aria-label="背景亮度"
+      />
       <output>{{ appearance.glow }}%</output>
     </label>
     <label class="motion-choice">

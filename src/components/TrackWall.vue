@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import { Heart, MoreHorizontal, Pause, Play } from 'lucide-vue-next'
 import { useMusic, usePlayer } from '../stores/music'
 import CoverWall from './CoverWall.vue'
-import CoverBackdrop from './CoverBackdrop.vue'
 import TrackActions from './TrackActions.vue'
 import SearchEmpty from './SearchEmpty.vue'
 
@@ -21,18 +20,12 @@ const route = useRoute()
 const music = useMusic()
 const player = usePlayer()
 const chosen = ref(null)
-const preview = ref(null)
 const query = computed(() => search.value.trim().toLowerCase())
 const items = computed(() =>
   props.tracks.filter((song) =>
     [song.title, song.artist, song.english].join(' ').toLowerCase().includes(query.value),
   ),
 )
-const cover = computed(() => {
-  const current = player.song
-  if (player.playing && current && items.value.includes(current)) return current.cover
-  return (items.value.includes(preview.value) ? preview.value : items.value[0])?.cover
-})
 function play(song) {
   if (player.id === song.id) player.toggle()
   else
@@ -45,7 +38,6 @@ function play(song) {
 
 <template>
   <section class="cover-room">
-    <CoverBackdrop v-if="cover" :cover="cover" />
     <header class="cover-toolbar">
       <div class="cover-heading">
         <slot name="back" />
@@ -59,7 +51,6 @@ function play(song) {
       :label="label + '封面'"
       :filter="viewKey + query"
       :memory-key="route.path + ':' + viewKey + ':' + query"
-      @preview="preview = $event"
     >
       <template #default="{ item, index, tabindex }">
         <button

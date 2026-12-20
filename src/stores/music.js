@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue'
+import { openSpectrum } from '../soundfield'
 import { defineStore } from 'pinia'
 import { songs } from '../data/songs'
 import { read, save, isRecord } from '../persistence'
@@ -248,6 +249,7 @@ export const usePlayer = defineStore('player', () => {
   load()
   return {
     queue,
+    openSpectrum: () => openSpectrum(audio),
     mediaTime: () => (audio.readyState ? audio.currentTime : position.value),
     id,
     song,

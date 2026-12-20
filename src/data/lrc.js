@@ -1,5 +1,7 @@
 export const isLyricCredit = (line) =>
-  /^(作词|作曲|编曲|制作人|词|曲|Lyrics by|Composed by)\s*[:：]/i.test(line.text)
+  /^(作词|作曲|编曲|制作人|监制|录音(?:师|室)?|混音(?:师|室)?|混缩|母带(?:制作|处理|工程师)?|和声(?:编写)?|吉他|贝斯|鼓|弦乐|钢琴|发行|出品(?:人)?|版权|演唱|原唱|词曲|词|曲|Lyrics by|Composed by)\s*[:：]/i.test(
+    line.text,
+  )
 
 function seconds(minutes, seconds, fraction = '') {
   return Number(minutes) * 60 + Number(seconds) + Number('0.' + fraction)

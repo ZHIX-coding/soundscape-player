@@ -1,69 +1,57 @@
-/* A soft, full-bleed exposure extends the square artwork beyond its original frame. */
 .album-frame {
-  isolation: isolate;
-  background: radial-gradient(ellipse at 74% 30%, var(--cover-color), #16131b 82%);
+  background: #101012;
 }
-.album-atmosphere,
-.album-projection,
-.album-bloom {
+.album-frame::after {
+  content: '';
   position: absolute;
-  pointer-events: none;
+  opacity: 0.36;
+  translate: var(--bass-shift, 0%) 0;
+  transition: translate 800ms ease-out;
+  background:
+    radial-gradient(ellipse at 80% 10%, var(--cover-shadow, #18191a), transparent 55%),
+    radial-gradient(ellipse at 15% 85%, var(--cover-color), transparent 57%),
+    radial-gradient(ellipse at 85% 95%, var(--poster-accent), transparent 42%);
+  inset: -32%;
+  mask-image: radial-gradient(ellipse, black 42%, transparent 70%);
+  animation: color-drift 18s ease-in-out infinite alternate paused;
+}
+.reduce-motion .album-frame::after {
+  transition: none;
 }
 .album-atmosphere {
-  inset: -7%;
-  filter: blur(22px) saturate(1.25);
-  opacity: 0.86;
+  position: absolute;
+  inset: -18%;
+  filter: blur(clamp(48px, 7vw, 105px)) saturate(0.86);
+  opacity: calc(0.24 + var(--album-brightness) * 0.68);
+  animation: cover-pan 32s ease-in-out infinite alternate paused;
 }
-.album-frame img {
-  display: block;
+.album-atmosphere img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.album-projection {
-  inset: 0 0 0 auto;
-  width: max(64%, 97dvh);
-  max-width: 100%;
-  mask-image: linear-gradient(90deg, transparent, #000b 16%, black 35%);
+@keyframes color-drift {
+  from {
+    transform: translate(-10%, 9%) rotate(-14deg);
+  }
+  to {
+    transform: translate(12%, -10%) rotate(18deg);
+  }
 }
-.album-projection img {
-  object-position: 50% 44%;
-  animation: projection-drift 30s ease-in-out infinite alternate;
-  transform: scale(1.025);
+@media (prefers-reduced-motion: no-preference) {
+  .stage-in-motion:not(.reduce-motion) .album-frame::after {
+    animation-play-state: running;
+  }
 }
-.album-bloom {
-  inset: -9%;
-  background:
-    radial-gradient(
-      ellipse at 73% 23%,
-      color-mix(in srgb, var(--cover-color) 52%, #fff1d6),
-      transparent 34%
-    ),
-    radial-gradient(ellipse at 16% 70%, var(--cover-shadow, #716376), transparent 42%);
-  mix-blend-mode: screen;
-  opacity: calc(var(--album-glow) * 0.74);
-  animation: bloom-drift 17s ease-in-out infinite alternate;
-}
-.album-frame :is(.album-projection img, .album-bloom) {
-  animation-play-state: paused;
-}
-.stage-in-motion .album-frame :is(.album-projection img, .album-bloom) {
+.stage-in-motion:not(.reduce-motion) .album-atmosphere {
   animation-play-state: running;
 }
-@keyframes projection-drift {
+@keyframes cover-pan {
   from {
-    transform: scale(1.025) translate(0, 0);
+    transform: translate(-4%, -3%) scale(1.04);
   }
   to {
-    transform: scale(1.078) translate(-1.1%, 0.65%);
-  }
-}
-@keyframes bloom-drift {
-  from {
-    transform: translate(-1.5%, 1%);
-  }
-  to {
-    transform: translate(2%, -1.5%);
+    transform: translate(5%, 4%) scale(1.14);
   }
 }
 .album-crossfade-enter-active,
@@ -82,61 +70,66 @@
     linear-gradient(180deg, #0e1018ab, transparent 28%, #0c0d1380 78%, #080a10ed),
     linear-gradient(90deg, #13121c80, #14101980);
 }
+
 .layout-cinema.album-stage::after {
-  background:
-    linear-gradient(180deg, #0c0a13ae, transparent 19%, transparent 58%, #090910dd 92%, #080810f2),
-    linear-gradient(90deg, #100e18cf, #100d18b3 33%, #100e1854 59%, #100e180b 82%);
+  background: linear-gradient(180deg, #08080973, #08080930 34%, #08080944 60%, #080809a6);
+}
+.album-stage .now-header {
+  border: 0;
+}
+.album-stage .now-tools {
+  gap: 4px;
 }
 .album-stage .cinema-stage {
   max-width: 1320px;
 }
 .album-stage .cinema-art {
-  top: 7%;
-  left: 0;
-  width: 48px;
-  transform: translateY(8px);
-  opacity: 0;
+  left: 10%;
   transition:
-    opacity 0.45s ease,
-    transform 0.85s var(--scene-ease);
+    width 850ms var(--scene-ease),
+    left 850ms var(--scene-ease),
+    top 850ms var(--scene-ease),
+    transform 850ms var(--scene-ease);
 }
-.album-stage .cinema-disc {
-  display: none;
-}
-.album-stage .cinema-titles {
-  top: 60%;
-  left: 0;
-  width: 56%;
-  text-align: left;
-  transform: translateY(-50%);
-}
-.album-stage .cinema-titles h1 {
-  font-size: clamp(60px, 8.3vw, 134px);
-  text-shadow: 0 4px 32px #100d1740;
-}
-.album-stage .cinema-titles.long-title h1 {
-  font-size: clamp(32px, 4.5vw, 72px);
+.album-stage .cinema-sleeve {
+  border-radius: 4%;
 }
 .album-stage .cinema-reading .cinema-art {
+  left: 0;
+  top: 0;
+  width: 46px;
   transform: none;
-  opacity: 1;
+}
+.album-stage .cinema-reading .cinema-disc {
+  opacity: 0;
 }
 .album-stage .cinema-reading .cinema-titles {
-  left: 62px;
-  top: 7%;
-  width: calc(70% - 62px);
+  left: 60px;
+  top: 0;
+  width: calc(100% - 60px);
+  text-align: left;
   transform: none;
 }
 .album-stage .cinema-reading .cinema-titles h1 {
   margin: 0 0 4px;
-  font-size: clamp(20px, 2vw, 28px);
+  font:
+    650 20px/1.2 system-ui,
+    sans-serif;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  letter-spacing: -0.02em;
+}
+.album-stage .cinema-reading .cinema-titles p {
+  font-size: 14px;
+  color: #fffc;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .album-stage .cinema-words {
-  inset: 19% 39% 0 0;
-  transform: translateY(12px);
+  inset: 48px 4% 0;
+  transform: translateY(32px) scale(0.94);
 }
 .album-stage .cinema-reading .cinema-words {
   transform: none;
@@ -144,36 +137,58 @@
 .album-stage .cinema-words .lyrics-panel::before {
   content: none;
 }
-.album-stage .cinema-words .lyrics {
-  --lyric-anchor: 49;
-  --lyric-sung: #fff9ee;
-  --lyric-near: #e2ded7;
+.album-stage .cinema-words .plain-lyrics {
+  text-align: center;
+}
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) .lyrics {
+  --lyric-size: clamp(29px, min(7.9cqw, 13cqh), 68px);
+  --lyric-medium: clamp(25px, 5.1cqw, 52px);
+  --lyric-long: clamp(22px, 4.3cqw, 43px);
+  --lyric-extended: clamp(19px, 3.6cqw, 35px);
+  --lyric-sung: #fffefa;
+  --lyric-near: #fffaf3;
+  --lyric-far: #fff7f2;
+  mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent);
+}
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) .lyrics button {
+  text-align: center;
+  justify-content: center;
+  font-weight: 550;
+  letter-spacing: -0.008em;
+  line-height: 1.3;
+  padding-block: clamp(9px, 2cqh, 16px);
+  transition:
+    opacity 0.45s ease,
+    filter 0.5s ease;
 }
 .album-stage .cinema-words .lyrics-panel:not(.is-browsing) button.now {
-  --lyric-waiting: #f1e7da;
+  font-weight: 650;
+  --lyric-waiting: #ffffff88;
+  text-shadow: 0 4px 28px #11081042;
 }
-.album-stage .cinema-words button.now {
-  text-shadow: 0 2px 12px #11101b50;
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) .lyric-text {
+  transform-origin: center;
+  text-wrap: balance;
+  transition:
+    transform 0.56s var(--scene-ease),
+    color 0.38s ease;
 }
-.album-stage:has(.cinema-reading) .album-projection {
-  opacity: 0.82;
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='1'] {
+  opacity: 0.52;
+  transition-delay: 55ms;
 }
-.album-projection {
-  transition: opacity 0.9s ease;
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='2'] {
+  opacity: 0.28;
+  transition-delay: 100ms;
+  filter: blur(1px);
 }
-.album-stage .cinema-phase,
-.album-stage .cinema-titles p {
-  color: #f1e5d3;
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button:is(:hover, :focus-visible) {
+  filter: none;
+  opacity: 1;
 }
-.album-stage .now-header {
-  border-color: #fff5dc38;
-}
-.album-stage .now-tools {
-  gap: 0;
-  padding-inline: 4px;
-  border-radius: 28px;
-  background: #191720a3;
-  backdrop-filter: blur(12px);
+.album-stage .cinema-words .word-current {
+  position: relative;
+  top: calc(-0.085em * var(--lift, 0));
 }
 .display-groups .background-choices:has(.preview-bg-album) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -184,6 +199,8 @@
   background: #4e404b;
 }
 .preview-bg-album img {
+  filter: blur(5px);
+  transform: scale(1.4);
   display: block;
   width: 100%;
   height: 100%;
@@ -195,7 +212,7 @@
   inset: 0;
   background: linear-gradient(65deg, #171521bb, transparent 80%);
 }
-.display-panel .album-glow-control {
+.display-panel .album-brightness-control {
   display: grid;
   grid-template-columns: auto minmax(80px, 1fr) 4ch;
   gap: 14px;
@@ -203,93 +220,64 @@
   margin-top: 16px;
   font-size: 13px;
 }
-.album-glow-control input {
+.album-brightness-control input {
   width: 100%;
   min-height: 34px;
 }
-.album-glow-control output {
+.album-brightness-control output {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
 @media (max-width: 720px) and (orientation: portrait) {
-  .album-projection {
-    inset: 0 0 auto;
-    width: 100%;
-    height: max(54dvh, 100vw);
-    mask-image: linear-gradient(180deg, black 48%, #000e 65%, transparent);
-  }
-  .layout-cinema.album-stage::after {
-    background: linear-gradient(
-      180deg,
-      #0e0c15d9,
-      #17121d9e 108px,
-      #100c1612 max(145px, 21%),
-      #100c162e 34%,
-      #100c16bc 57%,
-      #0b0b13ef 93%
-    );
-  }
-  .album-stage .cinema-titles {
-    top: auto;
-    bottom: 5%;
-    transform: none;
-    width: 95%;
-  }
-  .album-stage .cinema-titles h1 {
-    font-size: clamp(46px, 14vw, 82px);
-  }
-  .album-stage .cinema-titles.long-title h1 {
-    font-size: clamp(29px, 8vw, 44px);
-  }
-  .album-stage .cinema-phase::after {
-    display: none;
-  }
-  .album-stage .cinema-reading .cinema-art {
-    top: 0;
-    width: 38px;
-  }
-  .album-stage .cinema-reading .cinema-titles {
-    top: 0;
-    bottom: auto;
-    left: 49px;
-    width: calc(100% - 50px);
-  }
-  .album-stage .cinema-reading .cinema-titles h1 {
-    font-size: 19px;
-    margin: 0 0 2px;
+  .album-stage .cinema:not(.cinema-reading) .cinema-art {
+    left: calc(50% - var(--art-size) * 0.62);
   }
   .album-stage .cinema-words {
-    inset: 29% 0 0;
+    inset: 56px 0 0;
   }
-  .album-stage .cinema-words .lyrics {
-    --lyric-anchor: 60;
+  .album-stage .cinema-reading .cinema-art {
+    width: 40px;
+  }
+  .album-stage .cinema-reading .cinema-titles {
+    left: 52px;
+  }
+  .album-stage .cinema-reading .cinema-titles h1 {
+    font-size: 17px;
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .album-stage .cinema-art {
-    top: 0;
-    width: 30px;
-  }
-  .album-stage .cinema-reading .cinema-titles {
-    top: 0;
-    left: 40px;
-  }
-  .album-stage .cinema-reading .cinema-titles h1 {
-    font-size: 16px;
-  }
-  .album-stage .cinema-titles h1 {
-    font-size: clamp(32px, 6vw, 66px);
+  .album-stage .cinema-reading :is(.cinema-art, .cinema-titles) {
+    display: none;
   }
   .album-stage .cinema-words {
-    inset-block: 32px 0;
+    inset: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .album-frame::after,
   .album-frame *,
   .album-crossfade-enter-active,
   .album-crossfade-leave-active {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+.album-stage .cinema-words .lyrics-panel:not(.is-browsing) .now.line-timed .lyric-text {
+  --sweep: var(--phrase-progress, 120%);
+  background: linear-gradient(
+    100deg,
+    #fff calc(var(--sweep) - 19%),
+    white var(--sweep),
+    #ffffffb3 calc(var(--sweep) + 20%)
+  );
+  background-clip: text;
+  color: transparent;
+}
+@media (forced-colors: active) {
+  .album-stage .cinema-words .lyrics-panel:not(.is-browsing) .now.line-timed .lyric-text {
+    color: CanvasText;
   }
 }

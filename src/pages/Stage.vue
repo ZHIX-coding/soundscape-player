@@ -9,6 +9,8 @@ import {
   Music2,
   Captions,
 } from 'lucide-vue-next'
+import StageAudioBackdrop from '../components/StageAudioBackdrop.vue'
+import { coverPalette, fallbackPalette } from '../soundfield'
 import PlaybackBackdrop from '../components/PlaybackBackdrop.vue'
 import CinemaStage from '../components/CinemaStage.vue'
 import LyricsPanel from '../components/LyricsPanel.vue'
@@ -19,6 +21,8 @@ import { browseOrigin, queueFromPlayer } from '../browseOrigin'
 import { usePlayer } from '../stores/music'
 
 const p = usePlayer()
+const sleeve = ref(null)
+const palette = ref(fallbackPalette)
 const route = useRoute()
 const router = useRouter()
 const backTo = computed(() =>
@@ -171,14 +175,21 @@ onUnmounted(() => {
       'reduce-motion': appearance.reduceMotion,
       'has-lyrics': p.song.lyrics.length || p.song.plainLyrics,
     }"
-    :style="{ '--album-glow': appearance.glow / 100 }"
+    :style="{ '--album-brightness': appearance.glow / 100 }"
     @wheel.passive="browseOnWheel"
     @touchstart.passive="startLyricTouch"
     @touchmove.passive="moveLyricTouch"
     @touchend.passive="endLyricTouch"
     @touchcancel.passive="endLyricTouch"
   >
+    <StageAudioBackdrop
+      v-if="appearance.background === 'spectrum'"
+      :palette="palette"
+      :cover="sleeve"
+      :reduced="appearance.reduceMotion"
+    />
     <PlaybackBackdrop
+      v-else
       :cover="p.song.cover"
       :mode="appearance.background"
       :reduce-motion="appearance.reduceMotion"
@@ -186,7 +197,6 @@ onUnmounted(() => {
     <header class="now-header">
       <RouterLink class="now-tool" :to="backTo" aria-label="返回" title="返回">
         <ChevronLeft />
-        <span v-if="appearance.lyrics === 'cinema'" class="cinema-back-label">声境</span>
       </RouterLink>
       <div class="now-tools">
         <button
@@ -217,7 +227,13 @@ onUnmounted(() => {
       :class="{ swipeable: canSwipe() }"
     >
       <div class="now-album">
-        <img :src="p.song.cover" alt="" />
+        <img
+          ref="sleeve"
+          :src="p.song.cover"
+          alt=""
+          @load="palette = coverPalette($event.target)"
+          @error="palette = fallbackPalette"
+        />
         <div class="now-meta">
           <h1>{{ p.song.title }}</h1>
           <p>{{ p.song.artist }}</p>

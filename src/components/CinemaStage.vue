@@ -8,6 +8,7 @@ import { vHorizontalSwipe } from '../horizontalSwipe'
 import LyricsPanel from './LyricsPanel.vue'
 
 const player = usePlayer()
+const chapterMenu = ref(null)
 const panel = ref(null)
 const song = computed(() => player.song)
 const timeline = useLyricTimeline()
@@ -37,6 +38,7 @@ const chapterOptions = computed(() => {
 })
 function go(at) {
   if (panel.value?.browsing) panel.value.toggleBrowse()
+  chapterMenu.value.open = false
   player.seek(at)
 }
 defineExpose({
@@ -86,22 +88,29 @@ defineExpose({
         <div v-else class="plain-lyrics" tabindex="0" aria-label="歌词">{{ song.plainLyrics }}</div>
       </div>
     </div>
-    <nav v-if="chapterOptions.length > 1" class="cinema-chapters" aria-label="段落跳转">
-      <span class="chapter-label">
-        <ListMusic :size="15" />
-        段落跳转
-      </span>
-      <button
-        v-for="item in chapterOptions"
-        :key="item.id"
-        :aria-current="phase === item.id ? 'true' : undefined"
-        :aria-label="'跳到' + item.label"
-        @click="go(item.at)"
+    <Teleport defer to=".now-header .now-tools">
+      <details
+        v-if="chapterOptions.length > 1"
+        ref="chapterMenu"
+        class="chapter-menu"
+        @keydown.esc="chapterMenu.open = false"
+        @focusout="!chapterMenu.contains($event.relatedTarget) && (chapterMenu.open = false)"
       >
-        <component :is="item.icon" :size="14" />
-        {{ item.label }}
-        <small>{{ time(item.at) }}</small>
-      </button>
-    </nav>
+        <summary class="now-tool" aria-label="段落跳转" title="段落跳转"><ListMusic /></summary>
+        <nav class="cinema-chapters" aria-label="段落跳转">
+          <button
+            v-for="item in chapterOptions"
+            :key="item.id"
+            :aria-current="phase === item.id ? 'true' : undefined"
+            :aria-label="'跳到' + item.label"
+            @click="go(item.at)"
+          >
+            <component :is="item.icon" :size="14" />
+            {{ item.label }}
+            <small>{{ time(item.at) }}</small>
+          </button>
+        </nav>
+      </details>
+    </Teleport>
   </div>
 </template>

@@ -21,14 +21,29 @@ import {
 import { playerFromQueue, queueFromPlayer, queueLocation } from '../browseOrigin'
 import { usePlayer, useMusic } from '../stores/music'
 import { songs } from '../data/songs'
+import { isLyricCredit } from '../data/lrc'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import Modal from './Modal.vue'
+import HomeFloatingDock from './HomeFloatingDock.vue'
 defineProps({ compact: Boolean, nowPlaying: Boolean })
 const route = useRoute()
 const p = usePlayer(),
   m = useMusic(),
   panel = ref('')
+const preview = ref(null)
+function previewSeek(event) {
+  const range = event.currentTarget.getBoundingClientRect()
+  const x = Math.min(range.right, Math.max(range.left, event.clientX))
+  const at = (p.duration * (x - range.left)) / range.width
+  const line = p.song.lyrics.findLast((line) => line.start <= at && !isLyricCredit(line))
+  const bounds = event.currentTarget.closest('footer').getBoundingClientRect()
+  preview.value = {
+    at,
+    x: Math.min(bounds.width - 84, Math.max(84, x - bounds.left)),
+    text: line && at <= (line.end ?? line.start + 8) ? line.text : '',
+  }
+}
 const confirmingClear = ref(false)
 const clearButton = ref(null)
 const cancelButton = ref(null)
@@ -109,8 +124,13 @@ function cycle() {
 }
 </script>
 <template>
+  <HomeFloatingDock
+    v-if="!compact && !nowPlaying"
+    :player-route="{ path: '/player', query: { from: route.path } }"
+    @queue="panel = '列表'"
+  />
   <footer
-    v-if="p.song"
+    v-else-if="p.song"
     class="dock"
     :class="{ 'queue-dock': compact, 'now-dock': nowPlaying }"
     aria-label="播放控制"
@@ -126,8 +146,16 @@ function cycle() {
         :style="{ '--progress': progress + '%' }"
         aria-label="播放进度"
         :aria-valuetext="time(p.position) + ' / ' + time(p.duration)"
+        @pointermove="previewSeek"
+        @pointerleave="preview = null"
+        @pointerup="$event.pointerType === 'touch' && (preview = null)"
+        @pointercancel="preview = null"
+        @blur="preview = null"
         @input="p.seek($event.target.value)"
       />
+      <output v-if="preview" class="seek-tip" :style="{ left: preview.x + 'px' }">
+        {{ time(preview.at) }} {{ preview.text }}
+      </output>
       <small>{{ time(p.duration) }}</small>
     </div>
     <div class="dock-controls">
@@ -178,18 +206,9 @@ function cycle() {
         <button class="icon wide-only" aria-label="音量" @click="panel = '音量'">
           <Volume2 />
         </button>
-        <RouterLink
-          v-if="nowPlaying"
-          class="icon"
-          :to="queueFromPlayer(route.query)"
-          aria-label="队列"
-          title="队列"
-        >
+        <RouterLink class="icon" :to="queueFromPlayer(route.query)" aria-label="队列" title="队列">
           <ListMusic />
         </RouterLink>
-        <button v-else class="icon" aria-label="队列列表" title="队列" @click="panel = '列表'">
-          <ListMusic />
-        </button>
       </div>
     </div>
   </footer>

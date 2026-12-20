@@ -1,7 +1,8 @@
 <script setup>
-import { computed, provide, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, provide, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { AudioLines, PanelsTopLeft, Search, X } from 'lucide-vue-next'
+import { read, save } from './persistence'
+import HomeTopBar from './components/HomeTopBar.vue'
 import GlobalPlayer from './components/GlobalPlayer.vue'
 import { useMusic } from './stores/music'
 const m = useMusic(),
@@ -15,68 +16,33 @@ const m = useMusic(),
 provide('search', search)
 function clearSearch() {
   search.value = ''
-  field.value?.focus({ preventScroll: true })
+  field.value?.focusSearch()
 }
 provide('clearSearch', clearSearch)
-function hotkey(e) {
-  if (
-    e.key === '/' &&
-    !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) &&
-    field.value &&
-    !document.querySelector('dialog[open]')
-  ) {
-    e.preventDefault()
-    field.value.focus()
-  }
-}
-onMounted(() => window.addEventListener('keydown', hotkey))
-onBeforeUnmount(() => window.removeEventListener('keydown', hotkey))
+const browsing = computed(() => !['/queue', '/player'].includes(route.path))
+const filters = reactive({ genre: '', order: '' })
+provide('filters', filters)
+provide('discovery', reactive({ focus: '', list: false }))
+const activeCollection = ref(read('activeCollection', 'favorites'))
+watch(activeCollection, (id) => {
+  searches.delete('/my')
+  save('activeCollection', id)
+})
+provide('activeCollection', activeCollection)
 </script>
 <template>
   <a class="skip-link" href="#main-content" @click.prevent="$refs.main.focus()">跳到主要内容</a>
-  <header v-if="!['/queue', '/player'].includes(route.path)" class="topbar">
-    <div class="top-inner">
-      <RouterLink class="brand" to="/library">
-        <span class="brand-mark"><AudioLines /></span>
-        <span class="brand-name">
-          <b>声境</b>
-        </span>
-      </RouterLink>
-      <nav aria-label="主导航">
-        <RouterLink to="/library">发现</RouterLink>
-        <RouterLink to="/my" :class="{ 'router-link-active': route.path.startsWith('/playlist/') }">
-          歌单
-        </RouterLink>
-        <RouterLink
-          to="/artists"
-          :class="{ 'router-link-active': route.path.startsWith('/artists/') }"
-        >
-          歌手
-        </RouterLink>
-        <RouterLink to="/local">本地</RouterLink>
-        <RouterLink
-          class="queue-nav"
-          :to="{ path: '/queue', query: { from: route.path } }"
-          aria-label="队列"
-        >
-          <PanelsTopLeft aria-hidden="true" />
-          <span aria-hidden="true">队列</span>
-        </RouterLink>
-      </nav>
-      <div class="search">
-        <Search aria-hidden="true" />
-        <input ref="field" v-model="search" aria-label="搜索曲库" placeholder="搜索" />
-        <button v-if="search" class="icon" aria-label="清除搜索" @click="clearSearch">
-          <X />
-        </button>
-        <kbd v-else>/</kbd>
-      </div>
-    </div>
-  </header>
+  <HomeTopBar
+    v-if="browsing"
+    ref="field"
+    v-model="search"
+    v-model:genre="filters.genre"
+    v-model:order="filters.order"
+  />
   <main
     id="main-content"
     ref="main"
-    :class="{ 'wall-main': route.path === '/queue' }"
+    :class="{ 'wall-main': route.path === '/queue', 'home-main': browsing }"
     tabindex="-1"
   >
     <RouterView :key="route.path" />

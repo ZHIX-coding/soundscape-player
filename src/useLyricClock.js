@@ -19,6 +19,20 @@ export function useLyricClock(surface) {
     const line = lyrics.value[active.value]
     const word = line?.words?.[wordIndex.value]
     const element = surface.value?.querySelector('.word-current')
+    // Line-only LRC has no syllable boundaries. Move a soft highlight over the phrase.
+    if (line && !line.words?.length && appearance.lyrics === 'cinema') {
+      const phrase = surface.value?.querySelector('.now .lyric-text')
+      if (!phrase) return
+      const end = line.end ?? lyrics.value[active.value + 1]?.start ?? player.duration
+      const span = Math.max(0.25, Math.min(6, end - line.start))
+      const progress = motionAllowed()
+        ? Math.min(1, Math.max(0, (player.mediaTime() - line.start) / span))
+        : 1
+      phrase.style.setProperty('--phrase-progress', progress * 140 - 20 + '%')
+      if (player.playing && progress < 1 && !document.hidden)
+        paintFrame = requestAnimationFrame(paintWord)
+      return
+    }
     if (!element || !word) return
     const end = word.end ?? line.end
     const duration = end - word.start

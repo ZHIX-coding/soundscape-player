@@ -138,8 +138,34 @@ function alignLine(smooth = false, recenter = false, index) {
     return
   }
 
+  // Let upcoming lines settle in sequence without changing measured scroll offsets.
+  if (cinema.value && !browsing.value && target > start) {
+    const shift = Math.min(18, (target - start) * 0.17)
+    for (const row of box.querySelectorAll('[data-offset="1"],[data-offset="2"]')) {
+      const depth = Number(row.dataset.offset)
+      row.animate(
+        [
+          { translate: '0 0' },
+          { translate: '0 ' + shift * depth + 'px', offset: 0.32 },
+          { translate: '0 0' },
+        ],
+        {
+          duration:
+            Math.max(
+              120,
+              Math.min(
+                520,
+                ((lyrics.value[active.value + 1]?.start ?? Infinity) - p.position) * 650,
+              ),
+            ) *
+            (0.8 + 0.1 * depth),
+          easing: 'ease-out',
+        },
+      )
+    }
+  }
   scrollTarget = target
-  scrollFrequency = appearance.lyrics === 'depth' ? 15 : 18
+  scrollFrequency = cinema.value ? 12 : appearance.lyrics === 'depth' ? 15 : 18
   const next = lyrics.value[active.value + 1]
   const current = lyrics.value[active.value]
   if (next && current && next.start - current.start < 2.15) scrollFrequency += 6
@@ -229,6 +255,7 @@ onUnmounted(() => {
         type="button"
         :class="{
           now: i === singing,
+          'line-timed': !line.words?.length,
           'lyric-preview': i === preview,
           'lyric-context': i === focusIndex && i !== singing && i !== preview,
           'phrase-arrival': i === phraseArrival && !line.words,

@@ -27,21 +27,6 @@
   min-height: calc(100dvh - 73px);
   padding-bottom: 96px;
 }
-.cover-room > .cover-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: #191719;
-  pointer-events: none;
-}
-.cover-room > .cover-backdrop img {
-  width: 112%;
-  height: 112%;
-  inset: -6%;
-  object-fit: cover;
-  opacity: 0.28;
-  filter: blur(80px) saturate(0.74);
-}
 .cover-toolbar {
   min-height: 76px;
   margin-inline: var(--edge);
@@ -225,34 +210,6 @@
 .search-empty .pill {
   min-height: 44px;
 }
-@media (min-width: 721px) {
-  .dock:not(.queue-dock, .now-dock) {
-    width: min(760px, calc(100% - 60px));
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 14px;
-    padding: 5px 12px;
-    border: 1px solid var(--line);
-    border-radius: 40px;
-    background: var(--room-glass);
-    backdrop-filter: blur(20px);
-    box-shadow: 0 10px 36px #100b14a6;
-    pointer-events: auto;
-  }
-  .dock:not(.queue-dock, .now-dock) .timeline {
-    order: 2;
-    flex: 1;
-    min-width: 0;
-  }
-  .dock:not(.queue-dock, .now-dock) :is(.timeline, .dock-controls) {
-    background: none;
-    border: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    padding: 0;
-  }
-}
 @media (max-width: 760px) {
   .top-inner {
     height: auto;
@@ -302,7 +259,4 @@
   min-width: 44px;
   min-height: 40px;
   padding: 0;
-}
-.cover-room > .cover-backdrop {
-  filter: none;
 }

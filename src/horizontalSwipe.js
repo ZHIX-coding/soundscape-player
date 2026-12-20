@@ -1,7 +1,7 @@
 const subscriptions = new WeakMap()
 
 export const vHorizontalSwipe = {
-  mounted(surface, { value: { step, enabled } }) {
+  mounted(surface, { value: { step, enabled, verticalWheel } }) {
     const controller = new AbortController()
     subscriptions.set(surface, controller)
     const listen = (type, handler, options) => {
@@ -79,7 +79,12 @@ export const vHorizontalSwipe = {
       (event) => {
         if (!enabled() || event.ctrlKey || event.metaKey || pointer) return
         const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY)
-        if (!sideways && !event.shiftKey) return
+        if (
+          !sideways &&
+          !event.shiftKey &&
+          !(verticalWheel && document.documentElement.scrollHeight <= innerHeight + 1)
+        )
+          return
         const delta = sideways ? event.deltaX : event.deltaY
         if (!delta) return
         event.preventDefault()

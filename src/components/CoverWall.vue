@@ -3,7 +3,7 @@ const positions = new Map()
 </script>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -11,41 +11,23 @@ const props = defineProps({
   memoryKey: { type: String, required: true },
   filter: { type: String, default: '' },
 })
-const emit = defineEmits(['preview'])
 const rail = ref(null)
 const focused = ref('')
 let drag
 let swallowClick = false
-let frame = 0
 
 function remember() {
   const box = rail.value
   if (!box) return
   positions.set(props.memoryKey, box.scrollLeft)
-  if (!frame) frame = requestAnimationFrame(preview)
-}
-
-function preview() {
-  frame = 0
-  const box = rail.value
-  if (!box) return
-  const card = document
-    .elementFromPoint(
-      Math.min(box.getBoundingClientRect().left + 80, innerWidth - 1),
-      box.getBoundingClientRect().top + 44,
-    )
-    ?.closest('[data-cover-index]')
-  emit('preview', props.items[Number(card?.dataset.coverIndex)] ?? props.items[0])
 }
 
 function restore() {
   const box = rail.value
   if (!box) return
   box.scrollLeft = positions.get(props.memoryKey) ?? 0
-  preview()
 }
 onMounted(restore)
-onBeforeUnmount(() => cancelAnimationFrame(frame))
 watch(
   () => props.filter,
   async () => {
@@ -53,10 +35,6 @@ watch(
     await nextTick()
     restore()
   },
-)
-watch(
-  () => props.items.length,
-  () => nextTick(preview),
 )
 
 function point(event) {

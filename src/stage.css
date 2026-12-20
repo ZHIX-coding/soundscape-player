@@ -950,3 +950,32 @@ body:has(.now-playing.reduce-motion) .now-dock {
     transition: none;
   }
 }
+
+.stage-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.58;
+}
+.preview-bg-spectrum {
+  background: repeating-linear-gradient(90deg, #9e7353 0 3px, #271f21 3px 8px);
+}
+
+.now-dock .seek-tip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  translate: -50% 0;
+  max-width: min(35vw, 260px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #111114e8;
+  color: white;
+  border-radius: 12px;
+  font-size: 13px;
+  padding: 9px 13px;
+  pointer-events: none;
+}
