@@ -35,6 +35,8 @@ function tracksFrom(payload, base) {
       title,
       english: (typeof row.english === 'string' && row.english.trim()) || title,
       artist: (typeof row.artist === 'string' && row.artist.trim()) || '未知艺术家',
+      album: typeof row.album === 'string' ? row.album.trim() : '',
+      portrait: mediaUrl(row.portrait, base),
       genre: (typeof row.genre === 'string' && row.genre.trim()) || '未分类',
       duration: Number.isFinite(row.duration) && row.duration > 0 ? row.duration : 0,
       audio,

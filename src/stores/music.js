@@ -87,8 +87,15 @@ export const usePlayer = defineStore('player', () => {
   const volume = ref(Math.min(1, Math.max(0, Number.isFinite(old?.volume) ? old.volume : 0.7)))
   const modes = ['顺序播放', '随机播放', '单曲循环']
   const mode = ref(modes.includes(old?.mode) ? old.mode : modes[0])
+  const counts = read('listenCounts', {})
+  const listenCounts = ref(isRecord(counts) ? counts : {})
+  let counted = false,
+    heard = 0,
+    lastPosition = 0
   const recent = ref(validIds(read('recentTracks', [])).slice(0, 80))
   function clearRecent() {
+    listenCounts.value = {}
+    save('listenCounts', {})
     recent.value = []
     save('recentTracks', [])
   }
@@ -116,9 +123,14 @@ export const usePlayer = defineStore('player', () => {
   function load() {
     if (!song.value) return
     mediaRevision++
+    counted = false
+    heard = lastPosition = 0
     audio.src = song.value.audio
     duration.value = song.value.duration
     audio.load()
+  }
+  audio.onseeking = () => {
+    lastPosition = audio.currentTime
   }
   audio.onloadedmetadata = () => {
     if (!song.value || audio.readyState < HTMLMediaElement.HAVE_METADATA) return
@@ -129,6 +141,19 @@ export const usePlayer = defineStore('player', () => {
   audio.ontimeupdate = () => {
     if (!song.value || audio.readyState < HTMLMediaElement.HAVE_METADATA) return
     position.value = audio.currentTime
+    const delta = position.value - lastPosition
+    lastPosition = position.value
+    if (playing.value && !audio.seeking && delta > 0 && delta < 2) heard += delta
+    if (
+      !counted &&
+      playing.value &&
+      duration.value > 0 &&
+      heard >= Math.min(15, duration.value * 0.5)
+    ) {
+      counted = true
+      listenCounts.value[id.value] = (Number(listenCounts.value[id.value]) || 0) + 1
+      save('listenCounts', listenCounts.value)
+    }
     const n = Math.floor(position.value)
     if (n !== lastSecond) {
       lastSecond = n
@@ -334,6 +359,7 @@ export const usePlayer = defineStore('player', () => {
     enqueue,
     playNext,
     recent,
+    listenCounts,
     clearRecent,
     remove,
     move,

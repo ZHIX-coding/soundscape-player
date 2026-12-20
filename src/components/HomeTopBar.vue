@@ -38,13 +38,15 @@ const genres = computed(() => [
   ),
 ])
 const placeholder = computed(() =>
-  route.name === 'artist'
+  route.name === 'artist'||route.name==='artist-tracks'
     ? '搜索该歌手的歌曲'
     : route.path === '/my'
-      ? '搜索当前歌单'
-      : route.path === '/artists'
-        ? '搜索歌手'
-        : '搜索曲名或歌手',
+      ? '搜索歌单'
+      : route.name === 'collection'
+        ? '搜索当前歌单'
+        : route.path === '/artists'
+          ? '搜索歌手'
+          : '搜索曲名或歌手',
 )
 const genre = defineModel('genre', { type: String, required: true })
 const order = defineModel('order', { type: String, required: true })
@@ -225,7 +227,9 @@ onUnmounted(() => {
       </RouterLink>
       <RouterLink
         class="home-nav-link"
-        :class="{ 'router-link-active': route.path.startsWith('/playlist/') }"
+        :class="{
+          'router-link-active': route.path.startsWith('/playlist/') || route.name === 'collection',
+        }"
         to="/my"
       >
         <Library aria-hidden="true" />

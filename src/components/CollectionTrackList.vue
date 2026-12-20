@@ -25,6 +25,7 @@ const expandedId = ref(null)
       v-for="(track, index) in tracks"
       :key="track.id"
       class="collection-track"
+      data-track-row
       :class="{ 'is-current': track.id === currentId }"
       @keydown.esc="expandedId = null"
     >

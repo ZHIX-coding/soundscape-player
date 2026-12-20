@@ -51,7 +51,9 @@ try {
   await btn('完成')
   // A single local song has no neighbouring tracks. Test dragging with the full library.
   await p.locator('[href="#/library"]').first().click()
-  await p.locator('.record[data-depth="0"]').click()
+  await p.getByRole('button', { name: '暂停轮播' }).click()
+  const row = await p.locator('.home-marquee-row').first().boundingBox()
+  await p.mouse.click(row.x + row.width / 2, row.y + row.height / 2)
   await p.locator('[aria-label="返回"]').click()
   await p.locator('.home-nav-icon').click()
   await p.locator('.wall-tile').nth(1).waitFor()

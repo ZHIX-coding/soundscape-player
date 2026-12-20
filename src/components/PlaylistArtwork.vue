@@ -2,16 +2,14 @@
 import { computed } from 'vue'
 const props = defineProps({ item: { type: Object, required: true } })
 const art = computed(() => {
-  if (props.item.theme?.startsWith('data:image/jpeg;base64,')) return [props.item.theme]
-  if (props.item.theme || props.item.id === 'favorites') return []
-  const covers = [...new Set(props.item.tracks?.map((t) => t.cover).filter(Boolean))]
-  return covers.slice(0, 4)
+  if (props.item.theme?.startsWith('data:image/jpeg;base64,')) return props.item.theme
+  if (props.item.theme || props.item.id === 'favorites') return ''
+  return props.item.tracks?.[0]?.cover || ''
 })
 </script>
 <template>
   <span
     class="playlist-art"
-    :class="{ mosaic: art.length > 1 }"
     :data-theme="
       item.id === 'favorites'
         ? 'rose'
@@ -21,9 +19,7 @@ const art = computed(() => {
     "
     aria-hidden="true"
   >
-    <template v-if="art.length">
-      <img v-for="cover in art" :key="cover" :src="cover" alt="" draggable="false" />
-    </template>
+    <img v-if="art" :src="art" alt="" draggable="false" />
     <svg v-else-if="item.id === 'favorites'" viewBox="0 0 160 160" fill="white">
       <path
         d="M80 124C69 116 31 90 31 64C31 36 64 27 80 49C96 27 129 36 129 64C129 90 91 116 80 124Z"
@@ -83,21 +79,6 @@ const art = computed(() => {
 .playlist-art[data-theme='dune'] {
   background: linear-gradient(150deg, #fbd794, #f28d57 58%, #bc422c);
   color: #812816;
-}
-.playlist-art.mosaic img {
-  height: 100%;
-  min-height: 0;
-  min-width: 0;
-  aspect-ratio: auto;
-}
-.playlist-art.mosaic:has(img:nth-child(3)) {
-  grid-template-rows: 1fr 1fr;
-}
-.playlist-art.mosaic:has(img:nth-child(3):last-child) img:first-child {
-  grid-row: span 2;
-}
-.playlist-art.mosaic {
-  grid-template-columns: 1fr 1fr;
 }
 .playlist-art img,
 .playlist-art svg {

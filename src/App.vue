@@ -14,6 +14,7 @@ const m = useMusic(),
   }),
   field = ref(null)
 provide('search', search)
+provide('focusSearch', () => field.value?.focusSearch())
 function clearSearch() {
   search.value = ''
   field.value?.focusSearch()
@@ -22,14 +23,18 @@ provide('clearSearch', clearSearch)
 const browsing = computed(() => !['/queue', '/player'].includes(route.path))
 const filters = reactive({ genre: '', order: '' })
 provide('filters', filters)
-provide('artistView', reactive({ slide: 0, followed: false, byCount: false }))
-provide('discovery', reactive({ focus: '' }))
+provide(
+  'artistView',
+  reactive({ letter: '', rail: 0, followedRail:0, personal:false, picks: null, hasRecent: false, followed: false, byCount: false }),
+)
+provide('discovery', reactive({ paused: false, list: false }))
 const activeCollection = ref(read('activeCollection', 'favorites'))
 watch(activeCollection, (id) => {
   searches.delete('/my')
   save('activeCollection', id)
 })
 provide('activeCollection', activeCollection)
+provide('trackViews', reactive(new Map()))
 </script>
 <template>
   <a class="skip-link" href="#main-content" @click.prevent="$refs.main.focus()">跳到主要内容</a>

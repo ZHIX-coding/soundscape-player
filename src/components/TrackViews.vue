@@ -1,0 +1,492 @@
+<script setup>
+import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { List, LayoutGrid, Ellipsis, AudioLines, ChevronLeft, Search, Play } from 'lucide-vue-next'
+import { usePlayer } from '../stores/music'
+import TrackActions from './TrackActions.vue'
+const props = defineProps({
+  tracks: { type: Array, required: true },
+  memoryKey: { type: String, required: true },
+  removable: Boolean,
+  tools: Boolean,
+  backLabel: { type: String, default: '返回展厅' },
+  playLabel: { type: String, default: '播放全部' },
+})
+const emit = defineEmits(['play', 'remove', 'back', 'all', 'tools'])
+const focusSearch = inject('focusSearch')
+const player = usePlayer()
+const memory = inject('trackViews')
+if (!memory.has(props.memoryKey)) memory.set(props.memoryKey, { space: true, x: null })
+const state = memory.get(props.memoryKey)
+const root = ref(null),
+  box = ref(null),
+  menu = ref(null),
+  center = ref(null)
+const width = ref(window.innerWidth)
+const columns = computed(() =>
+  Math.min(props.tracks.length, width.value < 600 || props.tracks.length <= 8 ? 3 : 5),
+)
+let frame,
+  observer,
+  points = [],
+  nearest
+function measure() {
+  if (!box.value) return
+  const el = box.value
+  if (state.width !== el.clientWidth) {
+    state.x = null
+    state.width = el.clientWidth
+  }
+  points = Array.from(el.querySelectorAll('article'), (node) => ({
+    node,
+    x: node.offsetLeft + node.offsetWidth / 2,
+    y: node.offsetTop + node.offsetHeight / 2,
+  }))
+  const firstRow = points.slice(0, columns.value)
+  if (!firstRow.length) return
+  el.scrollLeft = state.x ?? (firstRow[0].x + firstRow.at(-1).x - el.clientWidth) / 2
+  update()
+}
+function schedule() {
+  if (box.value && !frame) frame = requestAnimationFrame(update)
+}
+function update() {
+  frame = 0
+  const el = box.value
+  if (!el) return
+  const bounds = el.getBoundingClientRect()
+  if (bounds.top > innerHeight || bounds.bottom < 0) return
+  const x = el.scrollLeft + el.clientWidth / 2
+  const y = innerHeight / 2 - bounds.top
+  let best = Infinity
+  for (const [i, p] of points.entries()) {
+    const dy = p.y - y
+    if (Math.abs(dy) > innerHeight / 2 + 260) continue
+    const dx = p.x - x
+    const d = Math.hypot(
+      dx / Math.max(240, bounds.width * 0.39),
+      dy / Math.max(280, innerHeight * 0.54),
+    )
+    const focus = Math.exp(-1.12 * d * d)
+    p.node.style.setProperty('--focus', focus.toFixed(3))
+    // Compress distant gaps without changing the layout used for distance calculations.
+    const compress = (v, r) => 0.32 * (r * Math.atan(v / r) - v)
+    p.node.style.setProperty('--x', compress(dx, Math.max(240, bounds.width * 0.39)) + 'px')
+    p.node.style.setProperty('--y', compress(dy, Math.max(280, innerHeight * 0.54)) + 'px')
+    if (d < best) {
+      best = d
+      nearest = i
+    }
+  }
+  if (best < Infinity) center.value = props.tracks[nearest]?.cover
+}
+function scroll() {
+  if (!box.value) return
+  state.x = box.value.scrollLeft
+  schedule()
+}
+let drag,
+  blocked = false
+function start(e) {
+  if (e.button !== 0) return
+  blocked = false
+  if (e.pointerType === 'mouse')
+    drag = { id: e.pointerId, x: e.clientX, left: box.value.scrollLeft }
+}
+function move(e) {
+  if (!drag || drag.id !== e.pointerId || !e.buttons) return
+  const dx = e.clientX - drag.x
+  if (Math.abs(dx) < 5 && !blocked) return
+  blocked = true
+  box.value.setPointerCapture(e.pointerId)
+  box.value.scrollLeft = drag.left - dx
+}
+function suppress(e) {
+  if (blocked && e.detail) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  blocked = false
+}
+function anchor() {
+  if (box.value) return nearest
+  let best = Infinity,
+    index
+  root.value.querySelectorAll('[data-track-row]').forEach((row, i) => {
+    const rect = row.getBoundingClientRect()
+    const d = Math.abs(rect.top + rect.height / 2 - innerHeight / 2)
+    if (d < best) {
+      best = d
+      index = i
+    }
+  })
+  return index
+}
+async function switchTo(space) {
+  if (state.space === space) return
+  const target = anchor()
+  const nearTop = root.value.getBoundingClientRect().top >= 0
+  state.space = space
+  await nextTick()
+  measure()
+  if (target == null || (nearTop && props.tracks.length <= columns.value * 2 && space)) return
+  if (nearTop && !space) {
+    window.scrollTo(0, 0)
+    return
+  }
+  const node = root.value.querySelectorAll('[data-track-row]')[target]
+  if (!node) return
+  if (space) {
+    box.value.scrollLeft = node.offsetLeft + (node.offsetWidth - box.value.clientWidth) / 2
+    state.x = box.value.scrollLeft
+  }
+  if (nearTop && target < columns.value) {
+    update()
+    return
+  }
+  const rect = node.getBoundingClientRect()
+  window.scrollBy(0, rect.top + rect.height / 2 - innerHeight / 2)
+  update()
+}
+function escape(e) {
+  if (
+    e.key === 'Escape' &&
+    !e.defaultPrevented &&
+    !document.querySelector('dialog[open]') &&
+    !e.target.closest('input, form, textarea')
+  )
+    emit('back')
+}
+function resize() {
+  if (width.value !== innerWidth) state.x = null
+  width.value = innerWidth
+  nextTick(measure)
+}
+watch(
+  [box, () => props.tracks],
+  () => {
+    points = []
+    nearest = undefined
+    nextTick(measure)
+  },
+  { flush: 'post' },
+)
+onMounted(() => {
+  window.addEventListener('keydown', escape)
+  observer = new ResizeObserver(resize)
+  observer.observe(root.value)
+  window.addEventListener('scroll', schedule, { passive: true })
+  window.addEventListener('resize', resize)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', escape)
+  observer.disconnect()
+  cancelAnimationFrame(frame)
+  window.removeEventListener('scroll', schedule)
+  window.removeEventListener('resize', resize)
+})
+</script>
+<template>
+  <div ref="root" class="track-views">
+    <div class="floating-tools">
+      <button :aria-label="backLabel" :title="backLabel" @click="emit('back')">
+        <ChevronLeft :size="23" />
+      </button>
+      <div>
+        <button v-if="tools" title="歌单操作" aria-label="歌单操作" @click="emit('tools')">
+          <Ellipsis :size="20" />
+        </button>
+        <button aria-label="搜索" title="搜索" @click="focusSearch"><Search :size="19" /></button>
+        <button :aria-label="playLabel" :title="playLabel" @click="emit('all')">
+          <Play :size="18" fill="currentColor" />
+        </button>
+        <button v-if="state.space" aria-label="列表视图" title="列表视图" @click="switchTo(false)">
+          <List :size="21" />
+        </button>
+        <button v-else title="空间视图" aria-label="空间视图" @click="switchTo(true)">
+          <LayoutGrid :size="19" />
+        </button>
+      </div>
+    </div>
+    <slot v-if="!state.space" />
+    <div
+      v-else
+      class="space-field"
+      :class="{
+        short: tracks.length <= columns,
+        pair: tracks.length > columns && tracks.length <= columns * 2,
+      }"
+    >
+      <div class="aura">
+        <Transition name="tint">
+          <img v-if="center" :key="center" :src="center" alt="" />
+        </Transition>
+      </div>
+      <div
+        ref="box"
+        class="space-pan"
+        tabindex="0"
+        aria-label="空间曲目"
+        :style="{ '--cols': columns }"
+        @scroll.passive="scroll"
+        @pointerdown="start"
+        @pointermove="move"
+        @pointerup="drag = null"
+        @pointercancel="drag = null"
+        @click.capture="suppress"
+        @dragstart.prevent
+      >
+        <div class="space-grid">
+          <article
+            v-for="(song, i) in tracks"
+            :key="song.id"
+            data-track-row
+            :class="{
+              odd: columns > 1 && Math.floor(i / columns) % 2,
+              playing: player.id === song.id,
+            }"
+          >
+            <button
+              class="space-song"
+              :aria-label="'播放 ' + song.title"
+              @click="$emit('play', song)"
+            >
+              <img :src="song.cover" loading="lazy" alt="" />
+              <b>{{ song.title }}</b>
+              <small>{{ song.artist }}</small>
+              <AudioLines v-if="player.id === song.id && player.playing" :size="18" />
+            </button>
+            <button class="space-more" :aria-label="song.title + ' 更多操作'" @click="menu = song">
+              <Ellipsis :size="18" />
+            </button>
+          </article>
+        </div>
+      </div>
+    </div>
+    <TrackActions
+      v-if="menu"
+      :song="menu"
+      :removable="removable"
+      @close="menu = null"
+      @remove="$emit('remove', $event)"
+    />
+  </div>
+</template>
+<style scoped>
+.track-views {
+  min-width: 0;
+  position: relative;
+  overflow-anchor: none;
+}
+.floating-tools {
+  position: fixed;
+  inset: max(20px, env(safe-area-inset-top)) 24px auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 4;
+}
+.floating-tools > div {
+  display: flex;
+  gap: 8px;
+}
+.floating-tools button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: white;
+  pointer-events: auto;
+  background: #19171ac7;
+  backdrop-filter: blur(20px);
+  border-radius: 50%;
+}
+.floating-tools button:hover {
+  background: #383436;
+}
+.space-field {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: #151315;
+  color: white;
+}
+.aura {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+}
+.aura img {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(100px) saturate(1.3);
+  opacity: 0.29;
+}
+.aura:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, transparent 12%, #08070b85 96%);
+}
+.space-pan {
+  --size: clamp(194px, min(24vw, 38dvh), 360px);
+  --gap: 12px;
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+  user-select: none;
+  min-height: 100dvh;
+}
+.space-pan:active {
+  cursor: grabbing;
+}
+.space-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--size));
+  gap: var(--gap);
+  width: max-content;
+  min-width: 100%;
+  padding: max(16px, calc(50dvh - var(--size) * 1.35)) 50% max(80px, calc(50dvh - var(--size) / 2))
+    calc(50% - var(--size) / 2);
+}
+.pair .space-grid {
+  padding-block: max(70px, calc(50dvh - var(--size) - 22px))
+    max(110px, calc(50dvh - var(--size) / 2));
+}
+.short .space-grid {
+  padding-block: max(75px, calc(50dvh - var(--size) / 2));
+}
+.space-grid article {
+  --focus: 0;
+  position: relative;
+  aspect-ratio: 1;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #1d191a;
+  transform: translate(var(--x, 0px), var(--y, 0px)) scale(calc(0.62 + var(--focus) * 0.38));
+  opacity: calc(0.55 + var(--focus) * 0.45);
+}
+.space-grid article.odd {
+  left: calc((var(--size) + var(--gap)) / 2);
+}
+.space-grid article.playing:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px #82ead1;
+  pointer-events: none;
+}
+.space-song {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: end;
+  padding: 7%;
+  isolation: isolate;
+}
+.space-song img,
+.space-song:before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.space-song:before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(transparent 32%, #07060854 58%, #08070af5);
+  box-shadow: inset 0 0 0 500px rgb(12 10 14 / calc((1 - var(--focus)) * 0.34));
+}
+.space-song b,
+.space-song small {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px #0005;
+}
+.space-song b {
+  font-size: clamp(21px, 2vw, 34px);
+  line-height: 1.22;
+  letter-spacing: -0.035em;
+}
+.space-song small {
+  color: #fff;
+  font-size: clamp(14px, 1.1vw, 18px);
+  opacity: 0.88;
+  margin-top: 4px;
+}
+.space-song svg {
+  position: absolute;
+  top: 6%;
+  left: 6%;
+  color: #8ef5dc;
+  background: #0b181bc9;
+  padding: 6px;
+  box-sizing: content-box;
+  border-radius: 4px;
+}
+.space-more {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #121113a6;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.space-grid article:is(:hover, :focus-within) {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .space-grid article:not(:hover, :focus-within) .space-more {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tint-enter-active,
+  .tint-leave-active {
+    transition: opacity 0.55s ease;
+  }
+  .aura .tint-enter-from,
+  .aura .tint-leave-to {
+    opacity: 0;
+  }
+  .space-song img,
+  .space-more {
+    transition:
+      transform 0.5s ease,
+      opacity 0.22s;
+  }
+  .space-song:hover img {
+    transform: scale(1.045);
+  }
+}
+@media (max-width: 700px) {
+  .floating-tools {
+    inset: max(12px, env(safe-area-inset-top)) 12px auto;
+  }
+  .space-pan {
+    --size: min(62vw, 260px);
+    --gap: 8px;
+  }
+}
+</style>

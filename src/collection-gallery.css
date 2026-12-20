@@ -744,3 +744,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.collection-return {
+  width: min(1160px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: 20px 0;
+}
+.collection-return a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-height: 38px;
+}
+@media (max-width: 767px) {
+  .collection-return {
+    width: calc(100% - 32px);
+    padding: 10px 0;
+  }
+}

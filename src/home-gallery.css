@@ -741,7 +741,7 @@
   background: #191918;
   color: #fff;
 }
-:root:has(.home-main) .home-dock .home-icon:not(.home-dock-play) {
+:root:has(.home-main):not(:has(.space-field)) .home-dock .home-icon:not(.home-dock-play) {
   color: #1d1d1b;
 }
 
@@ -1578,9 +1578,7 @@
   min-height: calc(100dvh - var(--home-header) - var(--home-clearance));
   align-content: center;
 }
-.home-stage .home-wall + .home-results {
-  margin-top: var(--home-clearance);
-}
+
 .home-stage .home-results {
   scroll-margin-top: 12px;
 }
@@ -1602,4 +1600,159 @@
   .home-results-heading h1 {
     flex-basis: 100%;
   }
+}
+
+@media (min-width: 701px) {
+  .track-views .home-results-heading {
+    padding-right: 96px;
+    min-height: 40px;
+    align-items: center;
+  }
+  .collection-track-panel .collection-columns {
+    padding-top: 52px;
+  }
+}
+.collection-track-panel .track-views {
+  margin-top: 10px;
+}
+
+@media (max-height: 510px) and (orientation: landscape) {
+  .home-wall .discovery-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+  .home-wall .discovery-bar button {
+    padding-inline: 5px;
+  }
+  .home-wall .discovery-bar button[title] {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+  }
+}
+
+/* Keep the search input mounted for keyboard shortcuts and live filtering. */
+:root:has(.space-field) {
+  background: #151315;
+  scroll-padding: 70px 0 90px;
+  scrollbar-width: none;
+}
+body:has(.track-views) .home-topbar {
+  position: fixed;
+  inset: 12px auto auto 50%;
+  transform: translate(-50%, -160%);
+  width: min(520px, calc(100% - 32px));
+  min-height: 0;
+  display: block;
+  background: none;
+  padding: 0;
+  z-index: 8;
+}
+body:has(.track-views) .home-topbar:focus-within {
+  transform: translate(-50%, 0);
+}
+body:has(.track-views) .home-topbar :is(.home-logo, .home-topbar-actions),
+.collection-content:has(.track-views) > section:first-child {
+  display: none;
+}
+#main-content.home-main:has(.space-field)
+  :is(
+    .home-gallery,
+    .home-stage,
+    .home-results,
+    .collection-gallery,
+    .collection-content,
+    .collection-track-panel
+  ) {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  animation: none;
+  min-height: 0;
+  background: transparent;
+}
+body:has(.space-field) .home-dock {
+  bottom: max(14px, env(safe-area-inset-bottom));
+  background: #161518e8;
+  border: 0;
+  box-shadow: 0 6px 30px #0003;
+  --home-ink: #fff;
+  --home-muted: #ffffffad;
+  --home-control-color: white;
+  --home-bg: #181719;
+  color: white;
+}
+body:has(.space-field) .home-dock .home-icon {
+  color: white;
+}
+body:has(.space-field) .home-dock .home-dock-play {
+  color: #141414;
+  background: white;
+}
+body:has(.space-field) .home-seek:before {
+  background: linear-gradient(90deg, #eee var(--home-progress), #fff4 var(--home-progress));
+}
+body:has(.space-field) .home-dock-meta > span {
+  color: #d4d2d0;
+}
+body:has(.space-field) .home-dock-actions:before {
+  background: #fff2;
+}
+body:has(.space-field) .home-dock .home-icon:not(.home-dock-play):hover {
+  background: #fff2;
+}
+body:has(.space-field) .home-dock .home-dock-heart[aria-pressed='true'] {
+  color: #ff8599;
+}
+body:has(.space-field) .home-main :focus-visible {
+  outline-color: white;
+  outline-offset: -3px;
+}
+@media (max-width: 860px) {
+  body:has(.track-views:not(:has(.space-field))) .home-topbar:focus-within {
+    left: 12px;
+    transform: none;
+    top: max(10px, env(safe-area-inset-top));
+    width: calc(100% - 82px);
+  }
+  body:has(.space-field) .home-topbar:focus-within {
+    top: calc(78px + env(safe-area-inset-top));
+  }
+}
+
+.collection-track-panel .track-views:has(.space-field) {
+  margin: 0;
+}
+
+#main-content.home-main:has(.track-views) > :is(.collection-gallery, .home-gallery) {
+  animation: none;
+}
+body:has(.track-views) .home-dock {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+.track-views:not(:has(.space-field)) {
+  padding-top: max(76px, calc(env(safe-area-inset-top) + 56px));
+}
+.track-views:not(:has(.space-field)) .collection-columns {
+  padding-top: 0;
+}
+.home-stage .home-results:has(.track-views) {
+  padding-top: 0;
+}
+.track-views:not(:has(.space-field)) .floating-tools button {
+  background: #eeeef0e8;
+  color: #242424;
+}
+.track-views:not(:has(.space-field)) .floating-tools button:hover {
+  background: #dededc;
+}
+.track-views:not(:has(.space-field)) .floating-tools:before {
+  content: '';
+  position: absolute;
+  inset: -50px -30px -14px;
+  z-index: -1;
+  background: linear-gradient(var(--home-bg) 70%, transparent);
 }

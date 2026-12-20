@@ -1,40 +1,13 @@
 <script setup>
-import { computed, inject, nextTick, ref, watch } from 'vue'
-import {
-  LocateFixed,
-  Heart,
-  History,
-  ListMusic,
-  Layers,
-  MoreHorizontal,
-  Play,
-} from 'lucide-vue-next'
-import { useMusic, usePlayer } from '../stores/music'
+import { computed, inject, ref } from 'vue'
+import { History, ListMusic, MoreHorizontal, Play, Pause } from 'lucide-vue-next'
+import { usePlayer } from '../stores/music'
 import { time } from '../persistence'
 import { songs } from '../data/songs'
 import Modal from './Modal.vue'
+import TrackViews from './TrackViews.vue'
 import TrackActions from './TrackActions.vue'
-import { vHorizontalSwipe } from '../horizontalSwipe'
-
-import { useAppearance } from '../stores/appearance'
-const appearance = useAppearance()
-function parallax(event) {
-  const strip = event.currentTarget
-  const moving =
-    event.type === 'pointermove' &&
-    event.pointerType === 'mouse' &&
-    !event.buttons &&
-    !appearance.reduceMotion &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches
-  strip.style.setProperty(
-    '--look-x',
-    moving ? (event.clientX / innerWidth - 0.5) * 24 + 'px' : '0px',
-  )
-  strip.style.setProperty(
-    '--look-y',
-    moving ? (event.clientY / innerHeight - 0.5) * 20 + 'px' : '0px',
-  )
-}
+import MarqueeCoverWall from './MarqueeCoverWall.vue'
 const props = defineProps({
   matches: { type: Array, required: true },
   searching: Boolean,
@@ -43,7 +16,7 @@ const props = defineProps({
   notice: { type: String, default: '' },
 })
 const emit = defineEmits(['play', 'reset'])
-const music = useMusic()
+
 const player = usePlayer()
 const view = inject('discovery')
 const selected = ref(null)
@@ -54,177 +27,89 @@ const recentSongs = computed(() => {
 })
 function replay(song) {
   recentOpen.value = false
-  view.focus = ''
+
   player.select(song.id)
 }
 const count = computed(() => props.matches.length)
-const index = computed(() =>
-  Math.max(
-    0,
-    props.matches.findIndex((s) => s.id === (view.focus || player.id)),
-  ),
-)
-const current = computed(() => props.matches[index.value])
-const catalog = ref(null)
-const cards = computed(() => {
-  const n = count.value
-  const start = -Math.min(5, Math.floor((n - 1) / 2))
-  return Array.from({ length: Math.min(n, 11) }, (_, i) => {
-    const offset = start + i
-    return { song: props.matches[(index.value + offset + n) % n], offset }
-  })
-})
-const canLocate = computed(
-  () => current.value?.id !== player.id && props.matches.some((song) => song.id === player.id),
-)
-watch(
-  () => player.id,
-  (id) => {
-    if (view.focus === id) view.focus = ''
-  },
-)
-function browse(i) {
-  const song = props.matches[i]
-  if (song) view.focus = song.id === player.id ? '' : song.id
-}
-async function keyboardStep(event, delta) {
-  const strip = event.currentTarget.querySelector('.record-strip')
-  step(delta)
-  await nextTick()
-  strip.querySelector('[data-depth="0"]')?.focus({ preventScroll: true })
-}
-function step(delta) {
-  if (count.value > 1) browse((index.value + delta + count.value) % count.value)
-}
-const swipe = { step, enabled: () => count.value > 1 }
+
+const listMode = computed(() => props.searching || view.list)
 function choose(song, expand = false) {
-  view.focus = ''
   emit('play', song, expand)
 }
 function closeList() {
+  view.list = false
   emit('reset')
   window.scrollTo(0, 0)
 }
 </script>
 <template>
   <div class="home-stage">
-    <section
-      v-if="current && !searching"
-      class="home-wall"
-      :class="{ 'reduce-motion': appearance.reduceMotion }"
-      aria-label="封面展厅"
-      @keydown.left.prevent="keyboardStep($event, -1)"
-      @keydown.right.prevent="keyboardStep($event, 1)"
-    >
-      <div class="discovery-bar">
+    <div v-if="count && !listMode" class="marquee-view">
+      <MarqueeCoverWall
+        :tracks="matches"
+        :current-id="player.id"
+        :playing="player.playing"
+        :paused="view.paused"
+        @play="choose($event, true)"
+        @more="selected = $event"
+      />
+      <div class="wall-shortcuts">
         <button
-          v-if="canLocate"
-          class="locate-track"
-          aria-label="定位当前曲目"
-          :title="'回到 ' + player.song?.title"
-          @click="view.focus = ''"
+          :aria-label="view.paused ? '继续轮播' : '暂停轮播'"
+          @click="view.paused = !view.paused"
         >
-          <LocateFixed :size="17" />
-          <span>当前曲目</span>
+          <Play v-if="view.paused" :size="16" />
+          <Pause v-else :size="16" />
         </button>
-
-        <button @click="catalog.scrollIntoView()">
-          <ListMusic :size="17" />
-          全部曲目
-        </button>
-      </div>
-      <div
-        v-horizontal-swipe="swipe"
-        class="record-strip"
-        aria-label="左右滑动或用方向键切换歌曲"
-        @pointermove="parallax"
-        @pointerleave="parallax"
-      >
-        <img :key="current.id" class="record-halo" :src="current.cover" draggable="false" alt="" />
-        <TransitionGroup name="record">
-          <button
-            v-for="{ song, offset } in cards"
-            :key="song.id"
-            class="record"
-            :style="{ '--side': Math.sign(offset), '--depth': Math.abs(offset) }"
-            :data-depth="Math.abs(offset)"
-            :aria-label="offset ? song.title : '播放 ' + song.title"
-            :tabindex="offset ? -1 : 0"
-            @click="offset ? step(offset) : choose(song, true)"
-            @contextmenu.prevent="selected = song"
-          >
-            <img :src="song.cover" alt="" draggable="false" />
-            <span v-if="Math.abs(offset) === 1" class="side-info">
-              <strong>{{ song.title }}</strong>
-              {{ song.artist }}
-            </span>
-            <span v-if="!offset" class="record-play"><Play /></span>
-          </button>
-        </TransitionGroup>
-      </div>
-      <div class="record-caption">
-        <div :key="current.id" aria-live="polite">
-          <h1 :title="current.title">{{ current.title }}</h1>
-          <p>
-            {{ current.artist }}
-          </p>
-        </div>
-        <div class="record-tools">
-          <button
-            :aria-label="'收藏 ' + current.title"
-            :aria-pressed="music.favorites.includes(current.id)"
-            @click="music.favorite(current.id)"
-          >
-            <Heart />
-          </button>
-          <button :aria-label="current.title + ' 更多操作'" @click="selected = current">
-            <MoreHorizontal />
-          </button>
-        </div>
-      </div>
-    </section>
-    <p v-else-if="!searching" class="home-empty home-catalog-empty">{{ notice || '暂无曲目' }}</p>
-    <section v-if="searching || current" ref="catalog" class="home-results" :aria-label="heading">
-      <div class="home-results-heading">
-        <h1>{{ heading }}</h1>
-        <button v-if="!searching" class="recent-open" @click="recentOpen = true">
+        <button aria-label="最近播放" title="最近播放" @click="recentOpen = true">
           <History :size="17" />
-          最近播放
         </button>
-        <p v-if="searching" role="status">{{ count }} 首</p>
-        <button v-if="count" @click="emit('play', matches[0], false, true)">
-          <Play :size="15" />
-          {{ hasQuery ? '播放全部结果' : '播放全部' }}
-        </button>
-        <button @click="closeList">
-          <Layers :size="16" />
-          返回展厅
+        <button aria-label="全部曲目" title="全部曲目" @click="view.list = true">
+          <ListMusic :size="17" />
         </button>
       </div>
-      <div v-if="count" class="song-index">
-        <div
-          v-for="(song, i) in matches"
-          :key="song.id"
-          class="index-entry"
-          :class="{ chosen: song.id === player.id }"
-        >
-          <button class="home-result" @click="choose(song)">
-            <small>{{ String(i + 1).padStart(2, '0') }}</small>
-            <img :src="song.cover" alt="" loading="lazy" />
-            <span class="index-title">{{ song.title }}</span>
-            <span class="index-artist">{{ song.artist }}</span>
-            <time>{{ time(song.duration) }}</time>
-          </button>
-          <button
-            class="index-more"
-            :aria-label="song.title + ' 更多操作'"
-            @click="selected = song"
+    </div>
+    <p v-else-if="!listMode" class="home-empty home-catalog-empty">{{ notice || '暂无曲目' }}</p>
+    <section v-else class="home-results" :aria-label="heading">
+      <TrackViews
+        v-if="count"
+        :key="searching ? 'results' : 'library'"
+        :tracks="matches"
+        :memory-key="searching ? 'results' : 'library'"
+        :play-label="hasQuery ? '播放全部结果' : '播放全部'"
+        @play="choose"
+        @back="closeList"
+        @all="emit('play', matches[0], false, true)"
+      >
+        <div class="song-index">
+          <div
+            v-for="(song, i) in matches"
+            :key="song.id"
+            class="index-entry"
+            data-track-row
+            :class="{ chosen: song.id === player.id }"
           >
-            <MoreHorizontal />
-          </button>
+            <button class="home-result" @click="choose(song)">
+              <small>{{ String(i + 1).padStart(2, '0') }}</small>
+              <img :src="song.cover" alt="" loading="lazy" />
+              <span class="index-title">{{ song.title }}</span>
+              <span class="index-artist">{{ song.artist }}</span>
+              <time>{{ time(song.duration) }}</time>
+            </button>
+            <button
+              class="index-more"
+              :aria-label="song.title + ' 更多操作'"
+              @click="selected = song"
+            >
+              <MoreHorizontal />
+            </button>
+          </div>
         </div>
+      </TrackViews>
+      <div v-else class="home-empty">
+        没有找到匹配的曲目，试试其他歌名或歌手。
+        <button @click="closeList">返回展厅</button>
       </div>
-      <p v-else class="home-empty">没有找到匹配的曲目，试试其他歌名或歌手。</p>
     </section>
 
     <Modal v-if="recentOpen" title="最近播放" @close="recentOpen = false">
@@ -244,3 +129,56 @@ function closeList() {
     <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   </div>
 </template>
+
+<style scoped>
+.marquee-view {
+  min-width: 0;
+}
+.wall-shortcuts {
+  position: fixed;
+  bottom: 28px;
+  right: 2vw;
+  display: flex;
+  align-items: center;
+  background: #fff;
+  border-radius: 28px;
+  box-shadow: 0 2px 12px #0001;
+  z-index: 3;
+}
+.wall-shortcuts button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.wall-shortcuts button:hover {
+  background: #eee;
+}
+@media (max-width: 940px) {
+  .wall-shortcuts {
+    position: static;
+    width: fit-content;
+    margin: 6px auto 0;
+  }
+  .marquee-view {
+    --home-clearance: calc(148px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .marquee-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 46px;
+    align-items: center;
+    --home-clearance: 148px;
+  }
+  .wall-shortcuts {
+    position: static;
+    flex-direction: column;
+    margin: 0;
+  }
+  .wall-shortcuts button {
+    height: clamp(28px, 9dvh, 40px);
+  }
+}
+</style>

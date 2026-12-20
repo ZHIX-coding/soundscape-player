@@ -10,7 +10,7 @@ const m = useMusic(),
   desc = ref(props.list?.description || ''),
   error = ref('')
 const theme = ref(props.list?.theme || '')
-const options = { '': '自动拼图', pine: '松林', night: '月夜', dune: '沙丘', rose: '晚霞' }
+const options = { '': '首曲封面', pine: '松林', night: '月夜', dune: '沙丘', rose: '晚霞' }
 const uploading = ref(false)
 const filePicker = ref(null)
 async function upload(event) {
@@ -87,7 +87,7 @@ function submit() {
           @click="theme = key"
         >
           <PlaylistArtwork v-if="key" :item="{ theme: key }" />
-          <span v-else class="auto-print">◫</span>
+          <span v-else class="auto-print">♫</span>
           {{ label }}
         </button>
         <input

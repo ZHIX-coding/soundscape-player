@@ -1,7 +1,7 @@
 import { nextTick } from 'vue'
 import { useAppearance } from './stores/appearance'
 
-const gallery = '.record[data-depth="0"] img'
+const gallery = '.home-cover:hover img, .home-cover:focus img'
 const sleeve = '.cinema-sleeve img, .now-album img'
 const dock = '.home-dock-track img'
 const timing = { duration: 560, easing: 'cubic-bezier(.34,.08,.16,1)' }
@@ -9,7 +9,14 @@ const timing = { duration: 560, easing: 'cubic-bezier(.34,.08,.16,1)' }
 function visibleImage(selector, src) {
   return [...document.querySelectorAll(selector)].find((image) => {
     const box = image.getBoundingClientRect()
-    return (!src || image.src === src) && box.width && box.top >= 0 && box.bottom <= innerHeight
+    return (
+      (!src || image.src === src) &&
+      box.width &&
+      box.left >= 0 &&
+      box.right <= innerWidth &&
+      box.top >= 0 &&
+      box.bottom <= innerHeight
+    )
   })
 }
 

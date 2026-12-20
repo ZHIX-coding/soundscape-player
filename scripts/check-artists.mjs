@@ -37,7 +37,7 @@ try {
   await p.locator('.artist-back').click()
   await p.waitForFunction(() => scrollY > 20)
   await nav('library')
-  await p.locator('.home-wall').waitFor()
+  await p.locator('.marquee-wall').waitFor()
   for (const width of [320, 375, 430, 768, 1024, 1366]) {
     await p.setViewportSize({ width, height: width < 400 ? 680 : 840 })
     for (const path of ['artists', 'my', 'local', 'library']) {
@@ -48,7 +48,7 @@ try {
             artists: '.artist-directory',
             my: '.playlist-rail',
             local: '.local-start',
-            library: '.home-wall',
+            library: '.marquee-wall',
           }[path],
         )
         .waitFor()

@@ -31,7 +31,7 @@ const router = createRouter({
     if (
       from.path === '/player' ||
       from.path === '/queue' ||
-      (to.path === '/artists' && from.name === 'artist')
+      (to.path === '/artists' && from.name === 'artist') || (to.name==='artist' && from.name==='artist-tracks')
     )
       return { top: scrollPositions.get(to.path) ?? 0 }
     return { top: 0 }
@@ -41,8 +41,10 @@ const router = createRouter({
     { path: '/library', component: Library },
     { path: '/local', component: Library, props: { local: true } },
     { path: '/my', component: Collection },
+    { path: '/my/:id', name: 'collection', component: Collection },
     { path: '/artists', component: Artists },
     { path: '/artists/:name', name: 'artist', component: Artists },
+    {path:'/artists/:name/tracks',name:'artist-tracks',component:Artists},
     { path: '/queue', component: QueueWall },
     { path: '/playlist/:id', component: Playlist },
     { path: '/player', component: Stage },

@@ -1,6 +1,6 @@
 export function browseOrigin(path) {
   return typeof path === 'string' &&
-    /^\/(library|local|my|artists(?:\/[^?#]+)?|queue|playlist\/[^/?#]+)$/.test(path)
+    /^\/(library|local|my(?:\/[^?#]+)?|artists(?:\/[^/?#]+(?:\/tracks)?)?|queue|playlist\/[^/?#]+)$/.test(path)
     ? path
     : '/library'
 }
