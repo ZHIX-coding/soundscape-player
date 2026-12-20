@@ -188,15 +188,16 @@ function closeList() {
   opacity: 0.72;
 }
 .history-action {
-  padding: 5px 10px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: 8px;
   font-size: 13px;
-  color: #5f5e58;
-  background: #f2f1ec;
+  color: #76767c;
+  background: transparent;
 }
 .history-action:hover {
-  background: #e6e5de;
-  color: #181817;
+  background: #1414160a;
+  color: #161618;
+  filter: none;
 }
 @media (max-width: 940px) {
   .wall-shortcuts {

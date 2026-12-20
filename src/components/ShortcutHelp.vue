@@ -67,13 +67,13 @@ const groups = [
 }
 
 .shortcut-body.is-light {
-  --row-line: #14141412;
-  --row-ink: #1c1c1a;
-  --muted-ink: #6e6c65;
-  --kbd-bg: #f3f2ed;
-  --kbd-border: #d8d6ce;
-  --kbd-ink: #181817;
-  --note-bg: #f5f4ef;
+  --row-line: #14141612;
+  --row-ink: #161618;
+  --muted-ink: #76767c;
+  --kbd-bg: #f3f4f6;
+  --kbd-border: #dcdde2;
+  --kbd-ink: #161618;
+  --note-bg: #f5f6f8;
 }
 
 .shortcut-group + .shortcut-group {

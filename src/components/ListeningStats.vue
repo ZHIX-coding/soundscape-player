@@ -58,21 +58,21 @@ const topArtist = computed(() => {
 <template>
   <div class="stats-panel">
     <div class="stats-overview" aria-label="听歌统计概览">
-      <div class="stat-card">
+      <div class="stat-item">
         <small>有效播放</small>
         <strong>
           {{ totalPlays }}
           <span class="stat-unit">次</span>
         </strong>
       </div>
-      <div class="stat-card">
+      <div class="stat-item">
         <small>听过曲目</small>
         <strong>
           {{ heardTrackCount }}
           <span class="stat-unit">首</span>
         </strong>
       </div>
-      <div class="stat-card">
+      <div class="stat-item">
         <small>偏爱歌手</small>
         <strong class="stat-artist" :title="topArtist">{{ topArtist }}</strong>
       </div>
@@ -150,75 +150,76 @@ const topArtist = computed(() => {
 
 <style scoped>
 .stats-panel {
-  --card-bg: #f5f4ef;
-  --card-border: #e5e3dc;
-  --label-ink: #6e6c65;
-  --value-ink: #181817;
-  --tabs-bg: #eae9e3;
-  --tab-ink: #5d5c56;
-  --tab-hover: #1414140d;
-  --tab-active-bg: #1c1c1a;
+  --line-subtle: #14141614;
+  --label-ink: #76767c;
+  --value-ink: #161618;
+  --tabs-bg: #eff0f2;
+  --tab-ink: #5e5e64;
+  --tab-hover: #1414160a;
+  --tab-active-bg: #18181a;
   --tab-active-ink: #ffffff;
-  --tab-badge-bg: #14141414;
-  --tab-active-badge-bg: #ffffff2b;
-  --badge-bg: #edede7;
-  --badge-ink: #474640;
-  --podium-bg: #1c1c1a;
-  --podium-ink: #ffffff;
+  --tab-badge-bg: #14141612;
+  --tab-active-badge-bg: #ffffff29;
 }
 
 .stats-overview {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  padding: 6px 0 16px;
   margin-bottom: 14px;
+  border-bottom: 1px solid var(--line-subtle);
 }
 
-.stat-card {
-  padding: 11px 12px;
-  border-radius: 14px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+.stat-item {
+  padding: 0 12px;
   min-width: 0;
 }
 
-.stat-card small {
+.stat-item:first-child {
+  padding-left: 2px;
+}
+
+.stat-item + .stat-item {
+  border-left: 1px solid var(--line-subtle);
+}
+
+.stat-item small {
   display: block;
   font-size: 12px;
   color: var(--label-ink);
   margin-bottom: 5px;
 }
 
-.stat-card strong {
+.stat-item strong {
   display: block;
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--value-ink);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .stat-unit {
   margin-left: 3px;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--label-ink);
 }
 
 .stat-artist {
   font-size: 15px !important;
   font-weight: 650 !important;
-  line-height: 1.65 !important;
+  line-height: 1.7 !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .stats-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  gap: 3px;
+  padding: 3px;
   margin-bottom: 12px;
   border-radius: 999px;
   background: var(--tabs-bg);
@@ -229,7 +230,7 @@ const topArtist = computed(() => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 12px;
+  padding: 7px 16px;
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 550;
@@ -248,7 +249,7 @@ const topArtist = computed(() => {
   background: var(--tab-active-bg);
   color: var(--tab-active-ink);
   font-weight: 650;
-  box-shadow: 0 2px 8px #14141422;
+  box-shadow: 0 2px 6px #1414161f;
 }
 
 .tab-count {
@@ -269,6 +270,10 @@ const topArtist = computed(() => {
   gap: 2px;
 }
 
+.stats-list .recent-row:hover {
+  filter: none;
+}
+
 .stats-meta {
   flex: 1;
   min-width: 0;
@@ -287,10 +292,6 @@ const topArtist = computed(() => {
   color: var(--label-ink);
 }
 
-.stats-list .recent-row:hover {
-  filter: none;
-}
-
 .rank-num {
   width: 22px;
   height: 22px;
@@ -305,8 +306,8 @@ const topArtist = computed(() => {
 }
 
 .rank-num.podium {
-  background: var(--podium-bg);
-  color: var(--podium-ink);
+  background: var(--tab-active-bg);
+  color: var(--tab-active-ink);
 }
 
 .play-count {
