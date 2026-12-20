@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, inject, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   SkipBack,
@@ -7,6 +7,8 @@ import {
   Play,
   Pause,
   Volume2,
+  VolumeX,
+  Keyboard,
   ListMusic,
   ChevronUp,
   Repeat,
@@ -19,7 +21,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-vue-next'
 import { playerFromQueue, queueFromPlayer, queueLocation } from '../browseOrigin'
-import { usePlayer, useMusic } from '../stores/music'
+import { usePlayer } from '../stores/music'
 import { songs } from '../data/songs'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
@@ -29,7 +31,7 @@ import HomeFloatingDock from './HomeFloatingDock.vue'
 defineProps({ compact: Boolean, nowPlaying: Boolean })
 const route = useRoute()
 const p = usePlayer(),
-  m = useMusic(),
+  openShortcuts = inject('openShortcuts', () => {}),
   panel = ref('')
 const preview = ref(null)
 function previewSeek(event) {
@@ -118,8 +120,7 @@ function changeTrack(offset) {
   if (canSwipe()) p.step(offset)
 }
 function cycle() {
-  p.mode = p.modes[(p.modes.indexOf(p.mode) + 1) % p.modes.length]
-  m.notify(p.mode)
+  p.cycleMode()
 }
 </script>
 <template>
@@ -203,7 +204,17 @@ function cycle() {
           <Repeat v-else />
         </button>
         <button class="icon wide-only" aria-label="音量" @click="panel = '音量'">
-          <Volume2 />
+          <Volume2 v-if="p.volume" />
+          <VolumeX v-else />
+        </button>
+        <button
+          type="button"
+          class="icon wide-only"
+          aria-label="快捷键"
+          title="快捷键 (?)"
+          @click="openShortcuts"
+        >
+          <Keyboard />
         </button>
         <RouterLink class="icon" :to="queueFromPlayer(route.query)" aria-label="队列" title="队列">
           <ListMusic />

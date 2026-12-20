@@ -198,12 +198,28 @@ watch(query, () => {
 })
 </script>
 <template>
-<section v-if="inSpace&&detail&&visible.length" class="artist-room" :aria-label="detail.name+'的歌曲'">
-<TrackViews :key="detail.name" :tracks="visible" :memory-key="'artist-'+detail.name" :artist-art="detail.art" back-label="返回歌手主页" @back="router.push(detail.link)" @play="play(selection,$event)" @all="play(selection)" :play-label="matches(selection)&&player.playing?'暂停播放':'播放全部'">
-<div class="artist-page"><ArtistRows :tracks="visible" @play="play(selection,$event)" @more="selected=$event"/></div>
-</TrackViews>
-<TrackActions v-if="selected" :song="selected" @close="selected=null"/>
-</section>
+  <section
+    v-if="inSpace && detail && visible.length"
+    class="artist-room"
+    :aria-label="detail.name + '的歌曲'"
+  >
+    <TrackViews
+      :key="detail.name"
+      :tracks="visible"
+      :memory-key="'artist-' + detail.name"
+      :artist-art="detail.art"
+      back-label="返回歌手主页"
+      :play-label="matches(selection) && player.playing ? '暂停播放' : '播放全部'"
+      @back="router.push(detail.link)"
+      @play="play(selection, $event)"
+      @all="play(selection)"
+    >
+      <div class="artist-page">
+        <ArtistRows :tracks="visible" @play="play(selection, $event)" @more="selected = $event" />
+      </div>
+    </TrackViews>
+    <TrackActions v-if="selected" :song="selected" @close="selected = null" />
+  </section>
 <section v-else class="artist-page">
     <RouterLink v-if="route.params.name" to="/artists" class="artist-back">
       <ArrowLeft :size="18" />
@@ -335,9 +351,17 @@ watch(query, () => {
         <button v-if="hasPlays" :aria-pressed="popular" @click="popular = !popular">
           {{ popular ? '恢复原序' : '常听优先' }}
         </button>
-<button v-if="!inSpace" class="see-tracks" @click="openSpace">查看全部<ChevronRight :size="16"/></button>
-</header>
-<ArtistRows :tracks="query||album?visible:visible.slice(0,4)" @play="play(selection,$event)" @more="selected=$event"/>      <div v-if="!query && albums.length > 1" class="releases">
+        <button v-if="!inSpace" class="see-tracks" @click="openSpace">
+          查看全部
+          <ChevronRight :size="16" />
+        </button>
+      </header>
+      <ArtistRows
+        :tracks="query || album ? visible : visible.slice(0, 4)"
+        @play="play(selection, $event)"
+        @more="selected = $event"
+      />
+      <div v-if="!query && albums.length > 1" class="releases">
         <h2>{{ detail.tracks.every((t) => t.album) ? '专辑' : '作品封面' }}</h2>
         <div>
           <button

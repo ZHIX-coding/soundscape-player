@@ -85,6 +85,7 @@ export const usePlayer = defineStore('player', () => {
     position = ref(id.value && old?.id === id.value ? Math.max(0, Number(old?.position) || 0) : 0),
     duration = ref(song.value?.duration ?? 0)
   const volume = ref(Math.min(1, Math.max(0, Number.isFinite(old?.volume) ? old.volume : 0.7)))
+  let savedVolume = volume.value > 0 ? volume.value : 0.7
   const modes = ['顺序播放', '随机播放', '单曲循环']
   const mode = ref(modes.includes(old?.mode) ? old.mode : modes[0])
   const counts = read('listenCounts', {})
@@ -326,9 +327,36 @@ export const usePlayer = defineStore('player', () => {
     pending = []
     persist()
   }
+  function seekBy(delta) {
+    if (!song.value || !duration.value) return
+    seek(mediaTime() + delta)
+  }
+  function adjustVolume(delta) {
+    const next = Math.round(Math.min(1, Math.max(0, volume.value + delta)) * 100) / 100
+    volume.value = next
+    music.notify(next === 0 ? '已静音' : '音量 ' + Math.round(next * 100) + '%')
+  }
+  function toggleMute() {
+    if (volume.value > 0) {
+      savedVolume = volume.value
+      volume.value = 0
+      music.notify('已静音')
+    } else {
+      volume.value = savedVolume > 0 ? savedVolume : 0.7
+      music.notify('音量 ' + Math.round(volume.value * 100) + '%')
+    }
+  }
+  function cycleMode() {
+    mode.value = modes[(modes.indexOf(mode.value) + 1) % modes.length]
+    music.notify(mode.value)
+  }
+  function mediaTime() {
+    return audio.readyState ? audio.currentTime : position.value
+  }
   watch(
     volume,
     (v) => {
+      if (v > 0) savedVolume = v
       audio.volume = v
       persist()
     },
@@ -340,7 +368,7 @@ export const usePlayer = defineStore('player', () => {
   return {
     queue,
     openSpectrum: () => openSpectrum(audio),
-    mediaTime: () => (audio.readyState ? audio.currentTime : position.value),
+    mediaTime,
     id,
     song,
     playing,
@@ -355,6 +383,10 @@ export const usePlayer = defineStore('player', () => {
     toggle,
     step,
     seek,
+    seekBy,
+    adjustVolume,
+    toggleMute,
+    cycleMode,
     clearQueue,
     enqueue,
     playNext,

@@ -1,12 +1,16 @@
 <script setup>
-import { computed, provide, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { read, save } from './persistence'
 import HomeTopBar from './components/HomeTopBar.vue'
 import GlobalPlayer from './components/GlobalPlayer.vue'
-import { useMusic } from './stores/music'
+import ShortcutHelp from './components/ShortcutHelp.vue'
+import { installMediaSession, installPlaybackShortcuts } from './mediaControls'
+import { useMusic, usePlayer } from './stores/music'
 const m = useMusic(),
+  player = usePlayer(),
   route = useRoute(),
+  helpOpen = ref(false),
   searches = reactive(new Map()),
   search = computed({
     get: () => searches.get(route.path) ?? '',
@@ -25,7 +29,16 @@ const filters = reactive({ genre: '', order: '' })
 provide('filters', filters)
 provide(
   'artistView',
-  reactive({ letter: '', rail: 0, followedRail:0, personal:false, picks: null, hasRecent: false, followed: false, byCount: false }),
+  reactive({
+    letter: '',
+    rail: 0,
+    followedRail: 0,
+    personal: false,
+    picks: null,
+    hasRecent: false,
+    followed: false,
+    byCount: false,
+  }),
 )
 provide('discovery', reactive({ paused: false, list: false }))
 const activeCollection = ref(read('activeCollection', 'favorites'))
@@ -35,6 +48,20 @@ watch(activeCollection, (id) => {
 })
 provide('activeCollection', activeCollection)
 provide('trackViews', reactive(new Map()))
+provide('openShortcuts', () => {
+  helpOpen.value = true
+})
+
+let disposeMedia = () => {}
+let disposeShortcuts = () => {}
+onMounted(() => {
+  disposeMedia = installMediaSession(player)
+  disposeShortcuts = installPlaybackShortcuts({ player, music: m, route, helpOpen })
+})
+onUnmounted(() => {
+  disposeMedia()
+  disposeShortcuts()
+})
 </script>
 <template>
   <a class="skip-link" href="#main-content" @click.prevent="$refs.main.focus()">跳到主要内容</a>
@@ -58,6 +85,7 @@ provide('trackViews', reactive(new Map()))
     </p>
   </main>
   <GlobalPlayer :compact="route.path === '/queue'" :now-playing="route.path === '/player'" />
+  <ShortcutHelp v-if="helpOpen" @close="helpOpen = false" />
   <Transition>
     <div v-if="m.message" class="toast" role="status">{{ m.message }}</div>
   </Transition>

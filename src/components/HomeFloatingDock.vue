@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import {
   Heart,
+  Keyboard,
   Music2,
   Pause,
   Play,
@@ -49,6 +50,7 @@ watch(volumeOpen, (open, _, onCleanup) => {
 
 const music = useMusic()
 const player = usePlayer()
+const openShortcuts = inject('openShortcuts', () => {})
 const volumePercent = computed(() => Math.round(player.volume * 100))
 const favorite = computed(() => music.favorites.includes(player.id))
 const duration = computed(() => (Number.isFinite(player.duration) ? player.duration : 0))
@@ -190,6 +192,15 @@ function clearSeekHover() {
           <span>{{ volumePercent }}%</span>
         </div>
       </div>
+      <button
+        type="button"
+        class="home-icon home-shortcut-trigger"
+        aria-label="快捷键"
+        title="快捷键 (?)"
+        @click="openShortcuts"
+      >
+        <Keyboard aria-hidden="true" />
+      </button>
     </div>
     <div
       class="home-seek"
