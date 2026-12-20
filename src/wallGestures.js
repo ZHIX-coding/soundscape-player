@@ -1,6 +1,6 @@
 import { ref, nextTick } from 'vue'
 
-export function useWallGestures(viewport) {
+export function useWallGestures(viewport, grid) {
   const zoom = ref(1.18)
   const pointers = new Map()
   let dragged = false
@@ -9,21 +9,38 @@ export function useWallGestures(viewport) {
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) }
   }
   function down(e) {
-    if (e.button !== 0 || e.target.closest('input, a, button:not(.wall-pick)')) return
     if (!pointers.size) dragged = false
+    if (e.button !== 0 || e.target.closest('input, a, button:not(.wall-pick)')) return
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   }
   function scale(factor, x, y, dx = 0, dy = 0) {
     const box = viewport.value
-    const before = zoom.value
-    zoom.value = Math.min(2.6, Math.max(1, before * factor))
-    const ratio = zoom.value / before
-    const left = (box.scrollLeft + x) * ratio - x - dx
-    const top = (box.scrollTop + y) * ratio - y - dy
-    if (ratio === 1) box.scrollTo(left, top)
-    else nextTick(() => box.scrollTo(left, top))
+    const wall = grid.value
+    if (!box || !wall) return
+    const next = Math.min(2.6, Math.max(1, zoom.value * factor))
+    if (next === zoom.value) {
+      box.scrollBy(-dx, -dy)
+      return
+    }
+    // Preserve the fractional row and column under the pointer. Grid padding
+    // and the gaps between covers don't scale like the artwork.
+    const bounds = box.getBoundingClientRect()
+    x -= bounds.left
+    y -= bounds.top
+    const css = getComputedStyle(wall)
+    const step = () => parseFloat(css.gridAutoRows) + parseFloat(css.rowGap)
+    const padding = () => parseFloat(css.paddingTop)
+    const width = () => wall.getBoundingClientRect().width + parseFloat(css.columnGap)
+    const column = (box.scrollLeft + x) / width()
+    const row = (box.scrollTop + y - padding()) / step()
+    zoom.value = next
+    nextTick(() => {
+      if (grid.value !== wall) return
+      box.scrollTo(column * width() - x - dx, padding() + row * step() - y - dy)
+    })
   }
   function move(e) {
+    if (e.pointerType === 'mouse' && !e.buttons) return up(e)
     const point = pointers.get(e.pointerId)
     if (!point) return
     if (!dragged && pointers.size === 1 && Math.hypot(point.x - e.clientX, point.y - e.clientY) < 5)
@@ -53,7 +70,7 @@ export function useWallGestures(viewport) {
     dragged = false
   }
   function wheel(e) {
-    if (!e.deltaY || e.target.closest('input')) return
+    if (!grid.value || !e.deltaY || e.target.closest('input')) return
     e.preventDefault()
     scale(
       Math.exp(-Math.max(-160, Math.min(160, e.deltaY * (e.deltaMode ? 16 : 1))) * 0.0015),

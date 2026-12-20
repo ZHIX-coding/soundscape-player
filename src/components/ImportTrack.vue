@@ -1,10 +1,12 @@
 <script setup>
-import { ref, shallowRef, computed } from 'vue'
+import { watch, onMounted, ref, shallowRef, computed } from 'vue'
 import { FolderOpen, Upload } from 'lucide-vue-next'
 import { songs } from '../data/songs'
 import Modal from './Modal.vue'
 import { importSong } from '../data/local'
 import { usePlayer, useMusic } from '../stores/music'
+const props = defineProps({ files: { type: Array, default: () => [] } })
+onMounted(() => choose(props.files))
 const emit = defineEmits(['close', 'imported'])
 const audio = ref(null),
   lrc = ref(null),
@@ -16,6 +18,15 @@ const audio = ref(null),
 const p = usePlayer(),
   m = useMusic()
 const embedded = shallowRef({})
+const preview = ref('')
+watch(
+  () => audio.value && (image.value || embedded.value.image),
+  (file, _, cleanup) => {
+    const url = file ? URL.createObjectURL(file) : ''
+    preview.value = url
+    if (url) cleanup(() => URL.revokeObjectURL(url))
+  },
+)
 const reading = ref(false)
 const queue = ref([])
 const stopping = ref(false)
@@ -164,7 +175,12 @@ async function submit() {
 </script>
 <template>
   <Modal title="导入本地歌曲" @close="!busy && emit('close')">
-    <div class="import-drop" @dragover.prevent @drop.prevent="choose($event.dataTransfer.files)">
+    <div
+      v-show="!audio"
+      class="import-drop"
+      @dragover.prevent
+      @drop.prevent="choose($event.dataTransfer.files)"
+    >
       <input
         ref="inputs"
         hidden
@@ -216,7 +232,28 @@ async function submit() {
       <button v-else class="solid" @click="emit('close')">完成</button>
     </div>
     <form v-else-if="audio" :key="audio.name" class="import-form" @submit.prevent="submit">
-      <p>{{ audio.name }}</p>
+      <div class="import-preview">
+        <img v-if="preview" :src="preview" alt="待导入封面" />
+        <div>
+          <b>{{ audio.name }}</b>
+          <small role="status">
+            {{
+              reading
+                ? '正在读取音频信息…'
+                : [
+                    preview ? '已匹配封面' : '使用默认封面',
+                    lrc
+                      ? '已匹配 LRC'
+                      : embedded.lyrics?.length
+                        ? '内嵌同步歌词'
+                        : embedded.plainLyrics
+                          ? '内嵌歌词'
+                          : '未找到歌词',
+                  ].join(' · ')
+            }}
+          </small>
+        </div>
+      </div>
       <label>
         歌名
         <input v-model="title" required maxlength="160" />
@@ -225,26 +262,21 @@ async function submit() {
         歌手
         <input v-model="artist" placeholder="选填" />
       </label>
-      <label>
-        同步歌词（选填） {{ lrc?.name }}
-        <input type="file" accept=".lrc" @change="lrc = $event.target.files[0]" />
-      </label>
-      <label>
-        封面（选填） {{ image?.name }}
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          @change="image = $event.target.files[0]"
-        />
-      </label>
-      <p class="import-hint" role="status">
-        {{
-          reading
-            ? '正在读取音频信息…'
-            : '只选音频即可。自动读取内置封面和歌词，也可以自行替换。歌曲保存在当前浏览器。'
-        }}
-      </p>
-
+      <details>
+        <summary>添加或更换封面与歌词</summary>
+        <label>
+          同步歌词（选填） {{ lrc?.name }}
+          <input type="file" accept=".lrc" @change="lrc = $event.target.files[0]" />
+        </label>
+        <label>
+          封面（选填） {{ image?.name }}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            @change="image = $event.target.files[0]"
+          />
+        </label>
+      </details>
       <button class="solid" :disabled="busy || reading">
         {{ busy ? '正在导入…' : '导入并播放' }}
       </button>
@@ -306,5 +338,46 @@ async function submit() {
 }
 .import-drop input[hidden] {
   display: none;
+}
+
+.import-preview {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin: 14px 0 20px;
+}
+.import-preview img {
+  width: 78px;
+  height: 78px;
+  object-fit: cover;
+  border-radius: 9px;
+  flex: none;
+}
+.import-preview b {
+  font-size: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.import-preview small {
+  display: block;
+  font-size: 13px;
+  margin-top: 6px;
+  color: #696964;
+}
+.import-form summary {
+  cursor: pointer;
+  font-size: 14px;
+  padding: 12px 0;
+}
+.import-form details {
+  margin: 8px 0 15px;
+}
+.import-form input[type='file'] {
+  max-width: 100%;
+}
+.import-form .solid {
+  width: 100%;
 }
 </style>

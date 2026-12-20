@@ -4,6 +4,8 @@ import { History, ListMusic, MoreHorizontal, Play, Pause } from 'lucide-vue-next
 import { usePlayer } from '../stores/music'
 import { time } from '../persistence'
 import { songs } from '../data/songs'
+import SearchLinks from './SearchLinks.vue'
+import { ChevronLeft, SearchX } from 'lucide-vue-next'
 import Modal from './Modal.vue'
 import TrackViews from './TrackViews.vue'
 import TrackActions from './TrackActions.vue'
@@ -18,6 +20,7 @@ const props = defineProps({
 const emit = defineEmits(['play', 'reset'])
 
 const player = usePlayer()
+const search = inject('search')
 const view = inject('discovery')
 const selected = ref(null)
 const recentOpen = ref(false)
@@ -70,10 +73,13 @@ function closeList() {
       </div>
     </div>
     <p v-else-if="!listMode" class="home-empty home-catalog-empty">{{ notice || '暂无曲目' }}</p>
-    <section v-else class="home-results" :aria-label="heading">
+    <section v-else class="home-results" :class="{ 'query-page': hasQuery }" :aria-label="heading">
+      <SearchLinks v-if="hasQuery" :query="search" :matches="matches" />
       <TrackViews
         v-if="count"
         :key="searching ? 'results' : 'library'"
+        :inline-search="hasQuery"
+        :compact-gallery="hasQuery"
         :tracks="matches"
         :memory-key="searching ? 'results' : 'library'"
         :play-label="hasQuery ? '播放全部结果' : '播放全部'"
@@ -106,6 +112,13 @@ function closeList() {
           </div>
         </div>
       </TrackViews>
+      <div v-else-if="hasQuery" class="track-views query-empty">
+        <button aria-label="返回展厅" @click="closeList"><ChevronLeft /></button>
+        <SearchX :size="40" :stroke-width="1.4" />
+        <h2>没有匹配的歌曲</h2>
+        <p>试试更短的歌名，或换一个歌手名</p>
+        <button @click="search = ''">清除关键词</button>
+      </div>
       <div v-else class="home-empty">
         没有找到匹配的曲目，试试其他歌名或歌手。
         <button @click="closeList">返回展厅</button>

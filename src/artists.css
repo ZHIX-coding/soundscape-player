@@ -525,3 +525,46 @@
     min-width: 38px;
   }
 }
+
+.gallery-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 4px 0 14px;
+}
+.gallery-tabs button {
+  font-size: clamp(20px, 2vw, 27px);
+  letter-spacing: -0.035em;
+  font-weight: 650;
+  opacity: 0.46;
+  padding: 5px 0;
+  transition: opacity 0.2s;
+}
+.gallery-tabs button:hover,
+.gallery-tabs button[aria-pressed='true'] {
+  opacity: 1;
+}
+.artist-heading .see-tracks {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 40px;
+}
+.artist-heading .see-tracks svg {
+  width: 15px;
+}
+.artist-room .artist-page {
+  padding-top: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portrait-rail {
+    animation: gallery-arrive 0.32s ease-out;
+  }
+  @keyframes gallery-arrive {
+    from {
+      opacity: 0.3;
+      transform: translateY(6px);
+    }
+  }
+}

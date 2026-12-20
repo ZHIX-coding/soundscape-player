@@ -60,7 +60,7 @@ const progress = computed(() =>
 )
 const timeLabel = computed(() => time(player.position) + ' / ' + time(duration.value))
 const favorite = computed(() => music.favorites.includes(player.id))
-const { zoom, down, move, up, click, wheel } = useWallGestures(viewport)
+const { zoom, down, move, up, click, wheel } = useWallGestures(viewport, grid)
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const animations = new Map()
 let revision = 0
@@ -132,7 +132,7 @@ async function focusCurrent({ animate = false, focus = false } = {}) {
   const ticket = ++revision
   const shouldAnimate = animate && !appearance.reduceMotion && !systemMotion.matches
   const before = shouldAnimate ? visibleRects() : null
-  zoom.value = Math.min(zoom.value, columns.value === 3 ? 1 : 1.18)
+  zoom.value = columns.value === 3 ? 1 : 1.18
   await nextTick()
   if (ticket !== revision) return
   stopAnimations()
@@ -144,8 +144,8 @@ async function focusCurrent({ animate = false, focus = false } = {}) {
 
 // Capture the currently painted positions before Vue expands the next card.
 watch(
-  () => player.id,
-  (id) => {
+  [() => player.id, () => player.queue.indexOf(player.id)],
+  ([id]) => {
     const focus = keyboardSong === id || !!menuSong.value
     menuSong.value = null
     keyboardSong = undefined
@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
       @pointermove="move"
       @pointerup="up"
       @pointercancel="up"
-      @lostpointercapture="up"
+      @lostpointercapture.self="up"
       @click.capture="click"
       @wheel="wheel"
       @dragstart.prevent

@@ -15,7 +15,7 @@ import { featuredArt } from '../data/artistArt'
 const router = useRouter()
 const rail = ref(null)
 const album = ref('')
-const popular = ref(false)
+
 const route = useRoute()
 const music = useMusic()
 const player = usePlayer()
@@ -29,6 +29,10 @@ function follow(name) {
   if (prefs.followed) prefs.letter = ''
   if (following.value.has(name)) following.value.delete(name)
   else following.value.add(name)
+  if (!following.value.size) {
+    prefs.personal = false
+    prefs.followedRail = 0
+  }
   if (!save('followedArtists', [...following.value])) music.notify('关注仅在本次浏览中生效')
 }
 const collator = new Intl.Collator('zh-CN-u-co-pinyin', { sensitivity: 'base' })
@@ -81,20 +85,25 @@ const available = computed(
 // Keep the strip stable while a play or follow updates the listening history.
 if (!prefs.picks) {
   const recent = player.recent.map((id) => songs.find((t) => t.id === id)?.artist).filter(Boolean)
-  prefs.hasRecent = recent.length > 0
+
   prefs.picks = [
     ...new Set([...recent.slice(0, 5), ...following.value, ...Object.keys(featuredArt)]),
   ]
 }
 const pickNames = prefs.picks
-const personalArtists=computed(()=>[...following.value].reverse().map(name=>artists.value.find(a=>a.name===name)).filter(Boolean))
-const personal=computed(()=>prefs.personal&&personalArtists.value.length>0)
-const railKey=computed(()=>personal.value?'followedRail':'rail')
-function toggleGallery(value){
- prefs.personal=value
+const personalArtists = computed(() =>
+  [...following.value]
+    .reverse()
+    .map((name) => artists.value.find((a) => a.name === name))
+    .filter(Boolean),
+)
+const personal = computed(() => prefs.personal && personalArtists.value.length > 0)
+const railKey = computed(() => (personal.value ? 'followedRail' : 'rail'))
+function toggleGallery(value) {
+  prefs.personal = value
 }
 const picks = computed(() => {
- if(personal.value)return personalArtists.value
+  if (personal.value) return personalArtists.value
   const map = new Map(artists.value.map((a) => [a.name, a]))
   return [...new Set([...pickNames, ...map.keys()])]
     .map((name) => map.get(name))
@@ -112,7 +121,7 @@ onBeforeRouteLeave((to) => {
   if (!to.path.startsWith('/artists')) {
     prefs.picks = null
     prefs.rail = 0
-    prefs.followedRail=0
+    prefs.followedRail = 0
   }
 })
 function step(delta) {
@@ -140,11 +149,16 @@ async function openArtist(event, artist) {
     image.style.viewTransitionName = ''
   })
 }
-const inSpace=computed(()=>route.name==='artist-tracks')
-function openSpace(){
- const go=()=>router.push({name:'artist-tracks',params:{name:detail.value.name}})
- if(!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches) return go()
- document.startViewTransition(async()=>{await go();await nextTick()})
+const inSpace = computed(() => route.name === 'artist-tracks')
+function openSpace() {
+  const go = () =>
+    router.push({ name: 'artist-tracks', query: route.query, params: { name: detail.value.name } })
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return go()
+  document.startViewTransition(async () => {
+    await go()
+    await nextTick()
+  })
 }
 const albums = computed(() => {
   const grouped = new Map()
@@ -156,6 +170,16 @@ const albums = computed(() => {
   }
   return [...grouped.values()]
 })
+const popular = computed(() => prefs.ranks.has(route.params.name))
+function togglePopular() {
+  const name = detail.value.name
+  if (popular.value) prefs.ranks.delete(name)
+  else
+    prefs.ranks.set(
+      name,
+      new Map(detail.value.tracks.map((t) => [t.id, player.listenCounts[t.id] || 0])),
+    )
+}
 const hasPlays = computed(() => detail.value?.tracks.some((t) => player.listenCounts[t.id]))
 const visible = computed(() => {
   const tracks =
@@ -164,8 +188,8 @@ const visible = computed(() => {
         (!album.value || album.value === (t.album || t.cover)) &&
         [t.title, t.english, t.album].join(' ').toLowerCase().includes(query.value),
     ) ?? []
-  if (popular.value)
-    tracks.sort((a, b) => (player.listenCounts[b.id] || 0) - (player.listenCounts[a.id] || 0))
+  const ranks = prefs.ranks.get(route.params.name)
+  if (ranks) tracks.sort((a, b) => (ranks.get(b.id) || 0) - (ranks.get(a.id) || 0))
   return tracks
 })
 const selection = computed(() => detail.value && { ...detail.value, tracks: visible.value })
@@ -198,16 +222,43 @@ watch(query, () => {
 })
 </script>
 <template>
-<section v-if="inSpace&&detail&&visible.length" class="artist-room" :aria-label="detail.name+'的歌曲'">
-<TrackViews :key="detail.name" :tracks="visible" :memory-key="'artist-'+detail.name" :artist-art="detail.art" back-label="返回歌手主页" @back="router.push(detail.link)" @play="play(selection,$event)" @all="play(selection)" :play-label="matches(selection)&&player.playing?'暂停播放':'播放全部'">
-<div class="artist-page"><ArtistRows :tracks="visible" @play="play(selection,$event)" @more="selected=$event"/></div>
-</TrackViews>
-<TrackActions v-if="selected" :song="selected" @close="selected=null"/>
-</section>
-<section v-else class="artist-page">
-    <RouterLink v-if="route.params.name" to="/artists" class="artist-back">
+  <section
+    v-if="inSpace && detail && visible.length"
+    class="artist-room"
+    :aria-label="detail.name + '的歌曲'"
+  >
+    <TrackViews
+      :key="detail.name"
+      :tracks="visible"
+      :memory-key="'artist-' + detail.name"
+      :artist-art="detail.art"
+      back-label="返回歌手主页"
+      :play-label="matches(selection) && player.playing ? '暂停播放' : '播放全部'"
+      @back="router.push({ ...detail.link, query: route.query })"
+      @play="play(selection, $event)"
+      @all="play(selection)"
+    >
+      <div class="artist-page">
+        <ArtistRows :tracks="visible" @play="play(selection, $event)" @more="selected = $event" />
+      </div>
+    </TrackViews>
+    <TrackActions v-if="selected" :song="selected" @close="selected = null" />
+  </section>
+  <section v-else-if="inSpace && detail" class="artist-page">
+    <RouterLink class="artist-back" :to="{ ...detail.link, query: route.query }">
+      <ArrowLeft />
+      返回歌手主页
+    </RouterLink>
+    <SearchEmpty>没有匹配的曲目</SearchEmpty>
+  </section>
+  <section v-else class="artist-page">
+    <RouterLink
+      v-if="route.params.name"
+      :to="route.query.via === 'search' ? '/library' : '/artists'"
+      class="artist-back"
+    >
       <ArrowLeft :size="18" />
-      全部歌手
+      {{ route.query.via === 'search' ? '返回搜索' : '全部歌手' }}
     </RouterLink>
     <p v-if="route.params.name && !detail" class="artist-missing">曲库里找不到这位歌手</p>
     <section v-if="detail" class="artist-hero">
@@ -240,11 +291,18 @@ watch(query, () => {
     <template v-if="!route.params.name">
       <section v-if="!query && picks.length" class="artist-feature">
         <div class="gallery-tabs" role="group" aria-label="歌手画廊">
-<button :aria-pressed="!personal" @click="toggleGallery(false)">歌手精选</button>
-<button v-if="personalArtists.length" :aria-pressed="personal" @click="toggleGallery(true)">我关注的</button>
-</div>
+          <button :aria-pressed="!personal" @click="toggleGallery(false)">歌手精选</button>
+          <button
+            v-if="personalArtists.length"
+            :aria-pressed="personal"
+            @click="toggleGallery(true)"
+          >
+            我关注的
+          </button>
+        </div>
         <div
-          ref="rail" :key="railKey"
+          ref="rail"
+          :key="railKey"
           v-horizontal-swipe="{ step, enabled: () => picks.length > 1 }"
           class="portrait-rail"
           @scroll="prefs[railKey] = $event.target.scrollLeft"
@@ -332,12 +390,20 @@ watch(query, () => {
           <small>{{ visible.length }}</small>
         </h2>
         <button v-if="album" @click="album = ''">显示全部</button>
-        <button v-if="hasPlays" :aria-pressed="popular" @click="popular = !popular">
+        <button v-if="hasPlays" :aria-pressed="popular" @click="togglePopular">
           {{ popular ? '恢复原序' : '常听优先' }}
         </button>
-<button v-if="!inSpace" class="see-tracks" @click="openSpace">查看全部<ChevronRight :size="16"/></button>
-</header>
-<ArtistRows :tracks="query||album?visible:visible.slice(0,4)" @play="play(selection,$event)" @more="selected=$event"/>      <div v-if="!query && albums.length > 1" class="releases">
+        <button v-if="!query && !album" class="see-tracks" @click="openSpace">
+          查看全部
+          <ChevronRight :size="16" />
+        </button>
+      </header>
+      <ArtistRows
+        :tracks="query || album ? visible : visible.slice(0, 4)"
+        @play="play(selection, $event)"
+        @more="selected = $event"
+      />
+      <div v-if="!query && albums.length > 1" class="releases">
         <h2>{{ detail.tracks.every((t) => t.album) ? '专辑' : '作品封面' }}</h2>
         <div>
           <button
@@ -362,4 +428,4 @@ watch(query, () => {
     </template>
   </section>
 </template>
-<style scoped src="../artists.css"></style>
+<style src="../artists.css"></style>

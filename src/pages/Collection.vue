@@ -196,9 +196,9 @@ const matches = computed(() =>
     <div class="collection-content">
       <section aria-labelledby="collection-title">
         <div class="collection-return">
-          <RouterLink to="/my">
+          <RouterLink :to="route.query.via === 'search' ? '/library' : '/my'">
             <ArrowLeft :size="18" />
-            我的歌单
+            {{ route.query.via === 'search' ? '返回搜索' : '我的歌单' }}
           </RouterLink>
         </div>
         <header class="collection-focus">
@@ -290,9 +290,9 @@ const matches = computed(() =>
           :memory-key="'list-' + active.id"
           :removable="!!list"
           :tools="!!list"
-          back-label="返回歌单"
+          :back-label="route.query.via === 'search' ? '返回搜索' : '返回歌单'"
           @tools="panel = 'tools'"
-          @back="router.push('/my')"
+          @back="router.push(route.query.via === 'search' ? '/library' : '/my')"
           @all="
             player.select(
               visibleTracks[0].id,

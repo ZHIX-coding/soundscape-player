@@ -78,6 +78,7 @@ export async function importSong({ file, image, lrc, title, artist, embedded = {
     bitmap.close()
   }
   const record = {
+    importedAt: Date.now(),
     id:
       'local-' +
       (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)),

@@ -1,11 +1,23 @@
 <script setup>
 import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { List, LayoutGrid, Ellipsis, AudioLines, ChevronLeft, Search, Play } from 'lucide-vue-next'
+import {
+  List,
+  LayoutGrid,
+  Ellipsis,
+  AudioLines,
+  ChevronLeft,
+  Search,
+  Play,
+  Pause,
+} from 'lucide-vue-next'
 import { usePlayer } from '../stores/music'
 import TrackActions from './TrackActions.vue'
 const props = defineProps({
   tracks: { type: Array, required: true },
   memoryKey: { type: String, required: true },
+  compactGallery: Boolean,
+  inlineSearch: Boolean,
+  artistArt: { type: String, default: '' },
   removable: Boolean,
   tools: Boolean,
   backLabel: { type: String, default: '返回展厅' },
@@ -22,8 +34,11 @@ const root = ref(null),
   menu = ref(null),
   center = ref(null)
 const width = ref(window.innerWidth)
+const compact = computed(() => !!props.artistArt || props.compactGallery)
 const columns = computed(() =>
-  Math.min(props.tracks.length, width.value < 600 || props.tracks.length <= 8 ? 3 : 5),
+  compact.value && props.tracks.length <= 5
+    ? props.tracks.length
+    : Math.min(props.tracks.length, width.value < 600 || props.tracks.length <= 8 ? 3 : 5),
 )
 let frame,
   observer,
@@ -43,7 +58,11 @@ function measure() {
   }))
   const firstRow = points.slice(0, columns.value)
   if (!firstRow.length) return
-  el.scrollLeft = state.x ?? (firstRow[0].x + firstRow.at(-1).x - el.clientWidth) / 2
+  el.scrollLeft =
+    state.x ??
+    (compact.value && props.tracks.length <= 5
+      ? firstRow[Math.floor((firstRow.length - 1) / 2)].x - el.clientWidth / 2
+      : (firstRow[0].x + firstRow.at(-1).x - el.clientWidth) / 2)
   update()
 }
 function schedule() {
@@ -78,6 +97,22 @@ function update() {
     }
   }
   if (best < Infinity) center.value = props.tracks[nearest]?.cover
+}
+function wheel(event) {
+  if (
+    !compact.value ||
+    props.tracks.length < 2 ||
+    props.tracks.length > 5 ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+  )
+    return
+  const el = event.currentTarget
+  if (el.scrollHeight > innerHeight + 2) return
+  event.preventDefault()
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientWidth : 1
+  el.scrollLeft += event.deltaY * unit
 }
 function scroll() {
   if (!box.value) return
@@ -192,12 +227,16 @@ onBeforeUnmount(() => {
         <ChevronLeft :size="23" />
       </button>
       <div>
+        <slot name="actions" />
         <button v-if="tools" title="歌单操作" aria-label="歌单操作" @click="emit('tools')">
           <Ellipsis :size="20" />
         </button>
-        <button aria-label="搜索" title="搜索" @click="focusSearch"><Search :size="19" /></button>
+        <button v-if="!inlineSearch" aria-label="搜索" title="搜索" @click="focusSearch">
+          <Search :size="19" />
+        </button>
         <button :aria-label="playLabel" :title="playLabel" @click="emit('all')">
-          <Play :size="18" fill="currentColor" />
+          <Pause v-if="playLabel === '暂停播放'" :size="18" fill="currentColor" />
+          <Play v-else :size="18" fill="currentColor" />
         </button>
         <button v-if="state.space" aria-label="列表视图" title="列表视图" @click="switchTo(false)">
           <List :size="21" />
@@ -212,11 +251,15 @@ onBeforeUnmount(() => {
       v-else
       class="space-field"
       :class="{
+        artist: !!artistArt,
+        compact,
+        solo: tracks.length === 1,
         short: tracks.length <= columns,
         pair: tracks.length > columns && tracks.length <= columns * 2,
       }"
     >
       <div class="aura">
+        <img v-if="artistArt" class="artist-tone" :src="artistArt" alt="" />
         <Transition name="tint">
           <img v-if="center" :key="center" :src="center" alt="" />
         </Transition>
@@ -227,6 +270,7 @@ onBeforeUnmount(() => {
         tabindex="0"
         aria-label="空间曲目"
         :style="{ '--cols': columns }"
+        @wheel="wheel"
         @scroll.passive="scroll"
         @pointerdown="start"
         @pointermove="move"
@@ -252,7 +296,7 @@ onBeforeUnmount(() => {
             >
               <img :src="song.cover" loading="lazy" alt="" />
               <b>{{ song.title }}</b>
-              <small>{{ song.artist }}</small>
+              <small v-if="!artistArt">{{ song.artist }}</small>
               <AudioLines v-if="player.id === song.id && player.playing" :size="18" />
             </button>
             <button class="space-more" :aria-label="song.title + ' 更多操作'" @click="menu = song">
@@ -289,7 +333,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 8px;
 }
-.floating-tools button {
+.floating-tools :deep(button) {
   display: grid;
   place-items: center;
   width: 44px;
@@ -300,7 +344,7 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(20px);
   border-radius: 50%;
 }
-.floating-tools button:hover {
+.floating-tools :deep(button):hover {
   background: #383436;
 }
 .space-field {
@@ -487,6 +531,31 @@ onBeforeUnmount(() => {
   .space-pan {
     --size: min(62vw, 260px);
     --gap: 8px;
+  }
+}
+
+.aura img.artist-tone {
+  view-transition-name: artist-photo;
+  opacity: 0.52;
+  filter: blur(52px) saturate(1.18);
+}
+.artist .aura img:not(.artist-tone) {
+  opacity: 0.36;
+  mask-image: radial-gradient(ellipse, black, transparent 72%);
+}
+.compact.short .space-pan {
+  --size: min(34vw, 50dvh, 440px);
+}
+.compact.short .space-grid {
+  padding-inline: calc(50% - var(--size) / 2);
+}
+.compact.solo .space-pan {
+  --size: min(68vw, 55dvh, 500px);
+  cursor: default;
+}
+@media (max-width: 700px) {
+  .compact.short .space-pan {
+    --size: min(68vw, 46dvh);
   }
 }
 </style>

@@ -25,8 +25,18 @@ const filters = reactive({ genre: '', order: '' })
 provide('filters', filters)
 provide(
   'artistView',
-  reactive({ letter: '', rail: 0, followedRail:0, personal:false, picks: null, hasRecent: false, followed: false, byCount: false }),
+  reactive({
+    letter: '',
+    rail: 0,
+    followedRail: 0,
+    personal: false,
+    ranks: new Map(),
+    picks: null,
+    followed: false,
+    byCount: false,
+  }),
 )
+provide('localView', reactive({ order: 'recent', space: true, top: 0 }))
 provide('discovery', reactive({ paused: false, list: false }))
 const activeCollection = ref(read('activeCollection', 'favorites'))
 watch(activeCollection, (id) => {

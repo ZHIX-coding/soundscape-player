@@ -79,6 +79,29 @@ try {
   assert.equal(await p.locator('.search-recent').count(), 0)
   await btn('最近播放')
   await p.getByText('还没有播放记录').waitFor()
+  await btn('关闭')
+  await search.fill('Coldplay')
+  await p.locator('.query-links a').first().click()
+  await p.getByRole('link', { name: '返回搜索' }).click()
+  await p.locator('.query-links a').first().waitFor()
+  assert.equal(await search.inputValue(), 'Coldplay')
+  for (const width of [320, 390, 768, 1366]) {
+    await p.setViewportSize({ width, height: 780 })
+    const r = await search.boundingBox()
+    assert.ok(r.x >= 0 && r.x + r.width <= width && r.width > 60)
+  }
+  await search.fill('fixyou')
+  await search.press('ArrowDown')
+  assert.equal(
+    await p.evaluate(() => document.activeElement.querySelector('b,.index-title')?.textContent),
+    'Fix You',
+  )
+  await p.keyboard.press('ArrowUp')
+  assert.equal(await search.evaluate((e) => e === document.activeElement), true)
+  await search.fill('zzzzzzz')
+  await p.locator('.query-empty').waitFor()
+  await search.press('Escape')
+  await p.locator('.marquee-wall').waitFor()
   assert.deepEqual(errors, [])
   console.log('横屏、搜索队列、随机回退、插播、两类历史与列表定位通过')
 } finally {
