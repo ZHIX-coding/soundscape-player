@@ -76,3 +76,44 @@ export function lyricAt(lyrics, at) {
   const line = lyrics?.findLast((line) => line.start <= at && !isLyricCredit(line))
   return line && at <= (line.end ?? line.words?.at(-1)?.end ?? line.start + 8) ? line.text : ''
 }
+
+function formatStamp(totalSeconds, bracket = '[') {
+  const clamped = Math.max(0, Number(totalSeconds) || 0)
+  const wholeMillis = Math.round(clamped * 1000)
+  const minutes = String(Math.floor(wholeMillis / 60000)).padStart(2, '0')
+  const secs = String(Math.floor((wholeMillis % 60000) / 1000)).padStart(2, '0')
+  const millis = String(wholeMillis % 1000).padStart(3, '0')
+  const close = bracket === '<' ? '>' : ']'
+  return `${bracket}${minutes}:${secs}.${millis}${close}`
+}
+
+export function formatLrc(lyrics) {
+  if (!Array.isArray(lyrics) || !lyrics.length) return ''
+  const rows = []
+  for (let i = 0; i < lyrics.length; i++) {
+    const line = lyrics[i]
+    if (!line?.text) continue
+    const head = formatStamp(line.start, '[')
+    if (Array.isArray(line.words) && line.words.length) {
+      let body = ''
+      let prevStart = line.start
+      for (const word of line.words) {
+        const ws = Math.max(prevStart, Number(word.start) || 0)
+        body += formatStamp(ws, '<') + word.text
+        prevStart = ws
+      }
+      const tailEnd = line.end ?? line.words.at(-1)?.end
+      if (Number.isFinite(tailEnd) && tailEnd > prevStart) {
+        body += formatStamp(tailEnd, '<')
+      }
+      rows.push(head + body)
+    } else {
+      rows.push(head + line.text)
+      const nextStart = lyrics[i + 1]?.start ?? Infinity
+      if (Number.isFinite(line.end) && line.end > line.start && line.end < nextStart) {
+        rows.push(formatStamp(line.end, '['))
+      }
+    }
+  }
+  return rows.join('\n') + '\n'
+}

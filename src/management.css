@@ -1,13 +1,13 @@
-.modal:is(.music-editor, .batch-manager) {
+.modal:is(.music-editor, .batch-manager, .bundle-modal) {
   width: min(504px, 94vw);
   max-height: 90dvh;
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
-.modal:is(.music-editor, .batch-manager) section {
+.modal:is(.music-editor, .batch-manager, .bundle-modal) section {
   padding: 24px;
 }
-.modal:is(.music-editor, .batch-manager) header {
+.modal:is(.music-editor, .batch-manager, .bundle-modal) header {
   margin-bottom: 16px;
 }
 .music-editor fieldset {

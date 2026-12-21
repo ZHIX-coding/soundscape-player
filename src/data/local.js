@@ -205,3 +205,81 @@ export async function deleteImports(ids, player) {
     originals.delete(song.id)
   }
 }
+
+export async function readLocalExportData() {
+  const db = await database()
+  const [records, patches] = await Promise.all(
+    ['tracks', 'edits'].map(
+      (name) =>
+        new Promise((resolve, reject) => {
+          const req = db.transaction(name).objectStore(name).getAll()
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => reject(req.error)
+        }),
+    ),
+  )
+  const patchMap = new Map(patches.map((item) => [item.id, item]))
+  const localTracks = records
+    .filter((record) => record?.file instanceof Blob)
+    .map((record) => {
+      const edit = changes.get(record.id) || patchMap.get(record.id)
+      return {
+        ...record,
+        image: edit?.image || record.image || null,
+        lyrics: edit?.lyrics || record.lyrics || [],
+        plainLyrics: edit?.lyrics ? '' : (record.plainLyrics ?? ''),
+      }
+    })
+  const remoteEdits = patches.filter(
+    (patch) => typeof patch?.id === 'string' && !patch.id.startsWith('local-'),
+  )
+  return { localTracks, remoteEdits }
+}
+
+export async function saveRestoredLocalTrack(input) {
+  const { file, image } = input
+  if (!(file instanceof Blob)) throw new Error('曲目缺少有效的音频数据')
+  const duration =
+    Number.isFinite(input.duration) && input.duration > 0
+      ? input.duration
+      : await audioDuration(file)
+  let validImage = null
+  if (image instanceof Blob && image.size > 0) {
+    const bitmap = await createImageBitmap(image).catch(() => null)
+    if (bitmap) {
+      bitmap.close()
+      validImage = image
+    }
+  }
+  const title = String(input.title || '').trim() || '未命名曲目'
+  const record = {
+    importedAt: Number.isFinite(input.importedAt) ? input.importedAt : Date.now(),
+    id:
+      typeof input.id === 'string' && input.id.startsWith('local-')
+        ? input.id
+        : 'local-' +
+          (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)),
+    fileName: String(input.fileName || file.name || title + '.mp3'),
+    fileSize: file.size,
+    title,
+    english: String(input.english || title).trim() || title,
+    artist: String(input.artist || '').trim() || '未知艺术家',
+    album: typeof input.album === 'string' ? input.album.trim() : '',
+    genre: String(input.genre || '').trim() || '本地音乐',
+    vocal: input.vocal !== false,
+    duration,
+    lyrics: Array.isArray(input.lyrics) ? input.lyrics : [],
+    plainLyrics:
+      Array.isArray(input.lyrics) && input.lyrics.length ? '' : String(input.plainLyrics || ''),
+    file,
+    image: validImage,
+  }
+  await writeBatch(['tracks'], (tx) => {
+    tx.objectStore('tracks').put(record)
+  })
+  const materialized = materialize(record)
+  const existingIdx = songs.findIndex((s) => s.id === record.id)
+  if (existingIdx >= 0) songs[existingIdx] = materialized
+  else songs.unshift(materialized)
+  return materialized
+}
