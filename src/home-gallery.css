@@ -8,6 +8,8 @@
   --room-sheen: #1414140a;
   --home-bg: #f6f6f4;
   --home-ink: #141414;
+  --choice-hover: #51514f;
+  --choice-selected: #222221;
   --home-muted: #6f6f6a;
   --home-control-color: #242422;
   --accent: var(--home-ink);
@@ -166,11 +168,12 @@
     background-color 160ms ease;
 }
 
-.home-topbar .home-nav-link:hover,
-.home-topbar .home-nav-link.router-link-active {
-  color: var(--home-ink);
-  background: #1414140a;
-  box-shadow: none;
+@media (hover: hover) {
+  .home-topbar .home-nav-link:not(.router-link-active):hover,
+  .home-filter-panel button[aria-pressed='false']:enabled:hover {
+    color: white;
+    background: var(--choice-hover);
+  }
 }
 
 .home-topbar .home-nav-icon {
@@ -263,7 +266,13 @@
   color: #625f58;
   background: #f6f6f4;
 }
-.home-filter-panel button[aria-pressed='true'],
+.home-filter-panel button {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.home-filter-panel button[aria-pressed='true'] {
+  background: var(--choice-selected);
+  color: white;
+}
 .home-results-heading button:hover {
   background: var(--home-ink);
   color: white;
@@ -698,7 +707,7 @@
   padding: 0;
 }
 .home-topbar .home-nav-link.router-link-active {
-  background: #20201f;
+  background: var(--choice-selected);
   color: white;
 }
 .home-topbar .home-nav-icon {
@@ -1109,9 +1118,8 @@
   color: #6e6d68;
   font-size: 14px;
 }
-.index-entry:hover,
-.index-entry.chosen {
-  background: #eaeae6;
+.index-entry:hover {
+  background: #17171508;
 }
 @media (max-width: 860px) {
   .home-wall {

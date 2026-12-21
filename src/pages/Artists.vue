@@ -353,15 +353,17 @@ watch(query, () => {
           <button data-compact-action :disabled="!visible.length" @click="play(selection)">
             <Pause v-if="matches(selection) && player.playing" />
             <Play v-else />
-            <span class="action-label">{{
-              matches(selection)
-                ? player.playing
-                  ? '暂停播放'
-                  : '继续播放'
-                : album || query
-                  ? '播放所选'
-                  : '播放全部'
-            }}</span>
+            <span class="action-label">
+              {{
+                matches(selection)
+                  ? player.playing
+                    ? '暂停播放'
+                    : '继续播放'
+                  : album || query
+                    ? '播放所选'
+                    : '播放全部'
+              }}
+            </span>
           </button>
           <button :aria-pressed="following.has(detail.name)" @click="follow(detail.name)">
             <Check v-if="following.has(detail.name)" />
@@ -389,6 +391,11 @@ watch(query, () => {
           :key="railKey"
           v-horizontal-swipe="{ step, enabled: () => picks.length > 1 }"
           class="portrait-rail"
+          :class="{
+            'fade-start': railMetrics.scrollLeft > 2,
+            'fade-end':
+              railMetrics.scrollLeft + railMetrics.clientWidth < railMetrics.scrollWidth - 2,
+          }"
           @scroll="onRailScroll"
           @keydown.left.prevent="step(-1)"
           @keydown.right.prevent="step(1)"

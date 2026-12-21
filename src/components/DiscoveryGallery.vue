@@ -1,9 +1,10 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
 import {
+  AudioLines,
   ChevronLeft,
   Keyboard,
-  ListMusic,
+  LayoutGrid,
   MoreHorizontal,
   Pause,
   Play,
@@ -12,6 +13,7 @@ import {
 import { usePlayer } from '../stores/music'
 import { time } from '../persistence'
 import FavoriteButton from './FavoriteButton.vue'
+import SearchMatch from './SearchMatch.vue'
 import SearchLinks from './SearchLinks.vue'
 import TrackViews from './TrackViews.vue'
 import TrackActions from './TrackActions.vue'
@@ -54,6 +56,7 @@ function closeList() {
       />
       <div class="wall-shortcuts">
         <button
+          data-hint
           :aria-label="view.paused ? '继续轮播' : '暂停轮播'"
           @click="view.paused = !view.paused"
         >
@@ -64,7 +67,7 @@ function closeList() {
           <Keyboard :size="18" />
         </button>
         <button aria-label="全部曲目" data-hint @click="view.list = true">
-          <ListMusic :size="17" />
+          <LayoutGrid :size="17" />
         </button>
       </div>
     </div>
@@ -89,13 +92,25 @@ function closeList() {
             class="index-entry"
             data-track-row
             :class="{ chosen: song.id === player.id }"
+            @contextmenu.prevent="selected = song"
           >
-            <button class="home-result" @click="choose(song)">
-              <small>{{ String(i + 1).padStart(2, '0') }}</small>
+            <button
+              class="home-result"
+              :aria-current="song.id === player.id ? 'true' : undefined"
+              @click="choose(song)"
+            >
+              <small>
+                <AudioLines
+                  v-if="song.id === player.id && player.playing"
+                  :size="17"
+                  aria-label="正在播放"
+                />
+                <template v-else>{{ String(i + 1).padStart(2, '0') }}</template>
+              </small>
               <img :src="song.cover" alt="" loading="lazy" />
-              <span class="index-title">{{ song.title }}</span>
+              <span class="index-title"><SearchMatch :text="song.title" :query="search" /></span>
               <span class="index-artist">
-                {{ song.artist }}
+                <SearchMatch :text="song.artist" :query="search" />
                 <em v-if="player.listenCounts[song.id]" class="index-plays">
                   · {{ player.listenCounts[song.id] }} 次
                 </em>
@@ -144,9 +159,8 @@ function closeList() {
   right: 2vw;
   display: flex;
   align-items: center;
-  background: #fff;
-  border-radius: 28px;
-  box-shadow: 0 2px 12px #0001;
+  color: #575750;
+  gap: 2px;
   z-index: 3;
 }
 .wall-shortcuts button {
@@ -156,8 +170,19 @@ function closeList() {
   place-items: center;
   border-radius: 50%;
 }
-.wall-shortcuts button:hover {
-  background: #eee;
+.wall-shortcuts button:is(:hover, :focus-visible) {
+  color: #181816;
+  background: #1818160d;
+}
+.home-result small svg {
+  color: #232321;
+}
+.index-entry:focus-within {
+  background: #17171508;
+}
+.index-entry.chosen {
+  background: #1717150d;
+  box-shadow: inset 3px 0 #242421;
 }
 .index-plays {
   font-style: normal;

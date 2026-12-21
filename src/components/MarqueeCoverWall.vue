@@ -1,5 +1,5 @@
 <script setup>
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useAppearance } from '../stores/appearance'
 import { Play } from 'lucide-vue-next'
 
@@ -13,9 +13,9 @@ const emit = defineEmits(['play', 'more'])
 
 const appearance = useAppearance()
 const rowPacing = [
-  { secondsPerCover: 11.2, start: 0.08 },
-  { secondsPerCover: 11.2, start: 0.41 },
-  { secondsPerCover: 11.2, start: 0.75 },
+  { secondsPerCover: 10.2, start: 0.08 },
+  { secondsPerCover: 12.4, start: 0.41 },
+  { secondsPerCover: 9.5, start: 0.75 },
 ]
 const rows = shallowRef([])
 // Keep the shuffled slots stable when several tracks share an album cover.
@@ -85,16 +85,56 @@ function restoreMarquee(event) {
   )
     event.currentTarget.scrollLeft = 0
 }
+const paceTimers = new Map()
+function changePace(event, target) {
+  if (event.pointerType !== 'mouse') return
+  const row = event.currentTarget
+  clearTimeout(paceTimers.get(row))
+  const motion = row.firstElementChild.getAnimations()[0]
+  if (!motion) return
+  // Keep the compositor timeline intact, including when the row is paused.
+  const from = motion.playbackRate
+  let step = 0
+  function advance() {
+    step++
+    motion.updatePlaybackRate(target + (from - target) * (1 - step / 4) ** 2)
+    if (step < 4) paceTimers.set(row, setTimeout(advance, 45))
+    else paceTimers.delete(row)
+  }
+  advance()
+}
+onBeforeUnmount(() => paceTimers.forEach((timer) => clearTimeout(timer)))
+
+let glidingRow
+let glideFrame
+function cancelGlide() {
+  cancelAnimationFrame(glideFrame)
+  glidingRow?.classList.remove('dragging')
+  glidingRow = null
+}
+onBeforeUnmount(cancelGlide)
+watch(() => [props.paused, appearance.reduceMotion, props.tracks], cancelGlide)
+
+function seekRow(motion, time) {
+  const period = motion.effect.getTiming().duration
+  motion.currentTime = ((time % period) + period) % period
+}
+
 let drag,
   moved = false
 function startDrag(e) {
+  if (e.button !== 0 || !e.isPrimary) return
+  cancelGlide()
   moved = false
-  if (e.button !== 0) return
   const track = e.currentTarget.firstElementChild
   const motion = track.getAnimations()[0]
   if (!motion) return
   drag = {
+    row: e.currentTarget,
     x: e.clientX,
+    previousX: e.clientX,
+    stamp: e.timeStamp,
+    velocity: 0,
     id: e.pointerId,
     motion,
     time: motion.currentTime,
@@ -104,7 +144,7 @@ function startDrag(e) {
   }
 }
 function moveDrag(e) {
-  if (!drag || drag.id !== e.pointerId) return
+  if (!drag || drag.id !== e.pointerId || drag.row !== e.currentTarget || !(e.buttons & 1)) return
   const dx = e.clientX - drag.x
   if (!moved && Math.abs(dx) < 6) return
   if (!moved) {
@@ -112,12 +152,38 @@ function moveDrag(e) {
     e.currentTarget.classList.add('dragging')
     moved = true
   }
-  const period = drag.motion.effect.getTiming().duration
-  drag.motion.currentTime = (((drag.time + dx * drag.rate) % period) + period) % period
+  const elapsed = Math.max(8, e.timeStamp - drag.stamp)
+  drag.velocity = 0.35 * drag.velocity + (0.65 * (e.clientX - drag.previousX)) / elapsed
+  drag.previousX = e.clientX
+  drag.stamp = e.timeStamp
+  seekRow(drag.motion, drag.time + dx * drag.rate)
 }
 function stopDrag(e) {
+  if (!drag || drag.id !== e.pointerId) return
+  const { motion, stamp, rate, velocity } = drag
   drag = null
-  e.currentTarget.classList.remove('dragging')
+  glidingRow = e.currentTarget
+  if (
+    !moved ||
+    e.type !== 'pointerup' ||
+    e.timeStamp - stamp > 80 ||
+    appearance.reduceMotion ||
+    props.paused ||
+    Math.abs(velocity) < 0.08
+  )
+    return cancelGlide()
+  const start = performance.now()
+  const distance = Math.max(-1.8, Math.min(velocity, 1.8)) * 115 * rate
+  const origin = motion.currentTime
+  function coast(now) {
+    if (motion.playState === 'idle') return cancelGlide()
+    const t = Math.min(1, Math.max(0, now - start) / 345)
+    const progress = 1 - (1 - t) ** 3
+    seekRow(motion, origin + distance * progress)
+    if (t < 1) glideFrame = requestAnimationFrame(coast)
+    else cancelGlide()
+  }
+  glideFrame = requestAnimationFrame(coast)
 }
 function preventDragClick(e) {
   if (moved && e.detail) {
@@ -140,9 +206,12 @@ function preventDragClick(e) {
       :style="row.style"
       role="group"
       :aria-label="'第 ' + (index + 1) + ' 行封面'"
+      @pointerenter="changePace($event, 0.7)"
+      @pointerleave="changePace($event, 1)"
       @pointerdown="startDrag"
       @pointermove="moveDrag"
       @pointercancel="stopDrag"
+      @lostpointercapture="stopDrag"
       @pointerup="stopDrag"
       @click.capture="preventDragClick"
       @focusin="revealCover"
@@ -171,7 +240,7 @@ function preventDragClick(e) {
             <img
               :src="song.cover"
               alt=""
-              :loading="slot < 10 ? 'eager' : 'lazy'"
+              :loading="slot < 10 || slot >= row.cycle.length - 2 ? 'eager' : 'lazy'"
               decoding="async"
               draggable="false"
             />
@@ -236,6 +305,7 @@ function preventDragClick(e) {
 }
 
 .home-marquee-track {
+  will-change: transform;
   animation: home-cover-loop var(--period) linear infinite var(--row-direction);
 }
 
@@ -246,12 +316,6 @@ function preventDragClick(e) {
 
   to {
     transform: translateX(calc(-50% + var(--row-offset)));
-  }
-}
-
-@media (hover: hover) {
-  .home-marquee-row:hover .home-marquee-track {
-    animation-play-state: paused;
   }
 }
 
@@ -351,7 +415,7 @@ function preventDragClick(e) {
 }
 .home-cover:is(:hover, :focus-visible) {
   z-index: 1;
-  transform: translateY(-3px);
+
   box-shadow: 0 7px 15px #1f1f193e;
 }
 
@@ -413,6 +477,27 @@ function preventDragClick(e) {
 .home-marquee-row {
   touch-action: pan-y pinch-zoom;
   user-select: none;
+}
+.home-marquee-row.dragging .home-cover {
+  cursor: grabbing;
+  transform: none;
+  box-shadow: none;
+}
+.home-marquee-row.dragging
+  .home-cover:is(:hover, :focus-visible)
+  :is(.home-cover-label, .home-cover-play) {
+  opacity: 0;
+}
+.marquee-wall.reduced .home-marquee-row {
+  touch-action: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.marquee-wall.reduced .home-marquee-track {
+  animation: none;
+}
+.marquee-wall.reduced :is(.home-marquee-set + .home-marquee-set, .home-cover-repeat) {
+  display: none;
 }
 .home-marquee-row.dragging .home-marquee-track,
 .paused .home-marquee-track {

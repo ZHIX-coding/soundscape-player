@@ -170,9 +170,24 @@
 .letters button:disabled {
   opacity: 0.26;
 }
-.letters button[aria-pressed='true'],
-.letters button:enabled:hover {
-  background: #242423;
+.letters button,
+.artist-tabs button {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+@media (hover: hover) {
+  .letters button[aria-pressed='false']:enabled:hover {
+    background: var(--choice-hover);
+    color: white;
+  }
+  .artist-tabs button[aria-pressed='false']:enabled:hover {
+    background: #ffffff90;
+  }
+  .gallery-tabs button[aria-pressed='false']:enabled:hover {
+    opacity: 0.76;
+  }
+}
+.letters button[aria-pressed='true'] {
+  background: var(--choice-selected);
   color: white;
 }
 .artist-directory {
@@ -333,7 +348,9 @@
   border-radius: 12px;
   gap: 6px;
 }
-.artist-song:hover,
+.artist-song:hover {
+  background: #16151306;
+}
 .artist-song.active {
   background: #16151309;
 }
@@ -540,7 +557,6 @@
   padding: 5px 0;
   transition: opacity 0.2s;
 }
-.gallery-tabs button:hover,
 .gallery-tabs button[aria-pressed='true'] {
   opacity: 1;
 }
@@ -569,25 +585,47 @@
   }
 }
 
+.portrait-rail {
+  mask-image: linear-gradient(
+    to right,
+    var(--rail-start, black),
+    black 4%,
+    black 96%,
+    var(--rail-end, black)
+  );
+}
+.portrait-rail.fade-start {
+  --rail-start: transparent;
+}
+.portrait-rail.fade-end {
+  --rail-end: transparent;
+}
+.portrait-rail:focus-within {
+  mask-image: none;
+}
+
 .rail-scrollbar {
-  padding: 10px 0 4px;
+  padding: 10px 0 8px;
   cursor: pointer;
   user-select: none;
   touch-action: none;
 }
 .rail-scrollbar-track {
   position: relative;
-  height: 7px;
+  height: 3px;
+  opacity: 0;
   border-radius: 999px;
   background: #e4e3dd;
   overflow: hidden;
   transition:
-    height 160ms ease,
+    opacity 160ms ease,
     background 160ms ease;
 }
+.portrait-rail:hover + .rail-scrollbar .rail-scrollbar-track,
+.rail-scrollbar:focus-visible .rail-scrollbar-track,
 .rail-scrollbar:hover .rail-scrollbar-track,
 .rail-scrollbar.dragging .rail-scrollbar-track {
-  height: 10px;
+  opacity: 1;
   background: #dad9d2;
 }
 .rail-scrollbar-thumb {
