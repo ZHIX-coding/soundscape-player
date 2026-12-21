@@ -75,6 +75,9 @@ export const usePlayer = defineStore('player', () => {
   const music = useMusic()
   const old = read('player', {})
   const queue = ref(validIds(old?.queue))
+  const queuedTracks = computed(() =>
+    queue.value.map((id) => catalog.value.get(id)).filter(Boolean),
+  )
   const savedEmptyQueue = Array.isArray(old?.queue) && old.queue.length === 0
   if (!queue.value.length && !savedEmptyQueue) queue.value = songs.map((s) => s.id)
   const id = ref(queue.value.includes(old?.id) ? old.id : queue.value[0])
@@ -407,6 +410,7 @@ export const usePlayer = defineStore('player', () => {
   load()
   return {
     queue,
+    queuedTracks,
     openSpectrum: () => openSpectrum(audio),
     mediaTime,
     id,

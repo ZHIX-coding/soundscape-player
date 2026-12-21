@@ -5,8 +5,7 @@ export function useWallGestures(viewport) {
     if (!e.isPrimary || e.button !== 0) return
     dragged = false
     if (e.target.closest('input,a,button:not(.wall-pick)')) return
-    const box = viewport.value
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.scrollLeft }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
   }
   function move(e) {
     if (drag?.id !== e.pointerId) return
@@ -17,7 +16,8 @@ export function useWallGestures(viewport) {
     const box = viewport.value
     if (!dragged) box.setPointerCapture(e.pointerId)
     dragged = true
-    box.scrollTo(drag.left - dx, box.scrollTop - dy)
+    box.scrollBy(0, -dy)
+    drag.x = e.clientX
     drag.y = e.clientY
   }
   function up(e) {

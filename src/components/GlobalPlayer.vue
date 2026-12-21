@@ -23,7 +23,6 @@ import {
 } from 'lucide-vue-next'
 import { playerFromQueue, queueFromPlayer, queueLocation } from '../browseOrigin'
 import { usePlayer } from '../stores/music'
-import { songs } from '../data/songs'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
@@ -56,10 +55,7 @@ const progress = computed(() =>
   p.duration > 0 ? Math.min(100, (p.position / p.duration) * 100) : 0,
 )
 const canSwipe = () => p.queue.length > 1
-const queuedTracks = computed(() => {
-  const byId = new Map(songs.map((song) => [song.id, song]))
-  return p.queue.map((id) => byId.get(id)).filter(Boolean)
-})
+const queuedTracks = computed(() => p.queuedTracks)
 function locateCurrentTrack() {
   const list = queueList.value
   const row = list?.querySelector('.queue-row.current')
@@ -242,6 +238,12 @@ function cycle() {
     @close="closePanel"
     @opened="locateCurrentTrack"
   >
+    <template v-if="panel === '列表'" #heading>
+      <h2>
+        播放列表
+        <span class="queue-count">{{ queuedTracks.length }} 首</span>
+      </h2>
+    </template>
     <template v-if="panel === '列表' && !confirmingClear && queuedTracks.length" #header-actions>
       <button
         class="icon"
@@ -323,6 +325,7 @@ function cycle() {
               v-for="(song, i) in queuedTracks"
               :key="song.id"
               class="queue-row"
+              :data-track-id="song.id"
               :class="{ current: p.id === song.id }"
             >
               <button

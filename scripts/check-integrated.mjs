@@ -138,15 +138,8 @@ try {
   await btn('关闭')
   await p.locator('.home-dock [aria-label="队列拼贴"]').click()
   await p.locator('.wall-current').waitFor()
-  const wall = p.locator('.wall-viewport')
-  const start = await wall.evaluate((el) => el.scrollTop)
-  await wall.evaluate((el) => {
-    el.scrollTop += el.querySelector('.wall-grid').getBoundingClientRect().height
-  })
-  await p.waitForFunction(
-    (y) => Math.abs(document.querySelector('.wall-viewport').scrollTop - y) < 2,
-    start,
-  )
+  // A single-track queue has one playable cover, without duplicate controls.
+  assert.equal(await p.locator('.wall-tile').count(), 1)
   await p.getByRole('link', { name: '返回' }).click()
   await btn('返回歌单')
   await p.setViewportSize({ width: 320, height: 660 })

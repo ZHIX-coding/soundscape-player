@@ -1,6 +1,6 @@
 <script setup>
 import FavoriteButton from '../components/FavoriteButton.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -13,11 +13,10 @@ import {
 import { useRoute } from 'vue-router'
 import TrackActions from '../components/TrackActions.vue'
 import QueueLyrics from '../components/QueueLyrics.vue'
-import { songs } from '../data/songs'
 import { useWallGestures } from '../wallGestures'
 import { playerFromQueue, queueLocation } from '../browseOrigin'
 import { useAppearance } from '../stores/appearance'
-import { queueTilePositions } from '../queueTilePositions'
+import { wallLayout } from '../queueTilePositions'
 import { time } from '../persistence'
 import { usePlayer } from '../stores/music'
 
@@ -26,47 +25,12 @@ const player = usePlayer()
 const appearance = useAppearance()
 const route = useRoute()
 const viewport = ref(null)
-const grid = ref(null)
+
 const menuSong = ref(null)
-const tracks = computed(() => {
-  const byId = new Map(songs.map((song) => [song.id, song]))
-  return player.queue.map((id) => byId.get(id)).filter(Boolean)
-})
+const tracks = computed(() => player.queuedTracks)
 const backTo = computed(() => {
   const { query } = queueLocation(route.query.from, route.query.origin)
   return query.from === 'player' ? { path: '/player', query: { from: query.origin } } : query.from
-})
-const columns = ref(8)
-const visibleRows = ref(5)
-const tiles = computed(() =>
-  queueTilePositions(tracks.value, player.id, columns.value, visibleRows.value),
-)
-// Adjacent copies share the exact layout, including the live playing tile.
-const sideCount = computed(() =>
-  Math.max(1, Math.ceil(visibleRows.value / (tiles.value.rows || 1))),
-)
-const cycles = computed(() => {
-  const result = [0]
-  for (let i = 1; i <= sideCount.value; i++) result.push(-i, i)
-  return result
-})
-function wrapWall() {
-  const box = viewport.value
-  const main = grid.value?.firstElementChild
-  if (!box || !main) return
-  const period = main.getBoundingClientRect().height
-  if (!period) return
-  const middle = box.scrollTop + box.clientHeight / 2
-  const shift = Math.floor(middle / period) - sideCount.value
-  if (shift) box.scrollTop -= shift * period
-}
-const repeatCovers = computed(() => {
-  if (!tracks.value.length) return []
-  const offset = tracks.value.findIndex((track) => track.id === player.id) + 1
-  return Array.from(
-    { length: columns.value },
-    (_, index) => tracks.value[(offset + index) % tracks.value.length].cover,
-  )
 })
 const duration = computed(() =>
   Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0,
@@ -77,132 +41,106 @@ const progress = computed(() =>
 const timeLabel = computed(() => time(player.position) + ' / ' + time(duration.value))
 const { down, move, up, click } = useWallGestures(viewport)
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const animations = new Map()
-let revision = 0
-let keyboardSong
-let resize
-
-function visibleRects() {
+const tiles = shallowRef([])
+const moving = ref(false)
+// Keep native wheel deltas independent of the camera and queue length.
+const origin = 1000000
+let camera = 0
+let weights = []
+let target, layout, resize, frame, picked, start, destination
+let lastY = origin
+function paint() {
+  const visible = layout.visible(camera, weights, target)
+  tiles.value = visible
+    .filter((tile) => tracks.value.length > 1 || tile.active)
+    .map((tile) => ({ ...tile, song: tracks.value[tile.index] }))
+}
+function pan() {
   const box = viewport.value
-  if (!box || !grid.value) return new Map()
-  const bounds = box.getBoundingClientRect()
-  const rects = new Map()
-  for (const card of grid.value.querySelectorAll('.wall-tile')) {
-    const rect = card.getBoundingClientRect()
-    if (rect.bottom > bounds.top && rect.top < bounds.bottom) rects.set(card, rect)
+  if (!box || !layout || !target || tracks.value.length === 1) return
+  const dy = box.scrollTop - lastY
+  if (!dy) return
+  if (Math.abs(box.scrollTop - origin) > origin / 2) box.scrollTop = origin
+  lastY = box.scrollTop
+  camera += dy
+  if (moving.value) {
+    destination += dy
+    start += dy
   }
-  return rects
+  paint()
 }
-
-function stopAnimations() {
-  for (const animation of animations.values()) animation.cancel()
-  animations.clear()
-  grid.value?.querySelector('[data-moving]')?.removeAttribute('data-moving')
+function focusCurrent({ animate = false, focus = false } = {}) {
+  cancelAnimationFrame(frame)
+  const index = tracks.value.findIndex((t) => t.id === player.id)
+  if (!layout || index < 0) {
+    tiles.value = []
+    target = null
+    weights = []
+    moving.value = false
+    return
+  }
+  target = layout.nearest(index, camera)
+  start = camera
+  destination = target.y
+  const distance = Math.abs(destination - start) / layout.unit
+  const duration =
+    animate && !appearance.reduceMotion && !systemMotion.matches
+      ? Math.min(880, 400 + distance * 64)
+      : 0
+  const initial = weights
+  const since = performance.now()
+  function tick(now) {
+    const t = duration ? Math.min(1, Math.max(0, (now - since) / duration)) : 1
+    const progress = t * t * (3 - 2 * t)
+    camera = start + (destination - start) * progress
+    weights = initial.map(([tile, w]) => [tile, w * (1 - progress)]).filter(([, w]) => w > 0.0001)
+    weights.push([target, progress])
+    moving.value = t < 1
+    paint()
+    if (moving.value) frame = requestAnimationFrame(tick)
+    else if (focus)
+      nextTick(() =>
+        viewport.value?.querySelector('.wall-current .wall-detail')?.focus({ preventScroll: true }),
+      )
+  }
+  tick(since)
 }
-
-function centerCurrent() {
+function choose(tile, event) {
+  const focus = event.detail === 0
+  if (tile.song.id === player.id) return focusCurrent({ animate: true, focus })
+  picked = { focus }
+  player.select(tile.song.id)
+}
+function rebuild() {
   const box = viewport.value
-  const card = grid.value?.firstElementChild?.querySelector('.wall-current')
-  if (!box || !card) return null
-  const bounds = box.getBoundingClientRect()
-  const rect = card.getBoundingClientRect()
-  const controlsSpace = parseFloat(getComputedStyle(box).getPropertyValue('--wall-controls-space'))
-  const center = bounds.top + (box.clientHeight - controlsSpace) / 2
-  box.scrollLeft += rect.left + rect.width / 2 - bounds.left - box.clientWidth / 2
-  box.scrollTop += rect.top + rect.height / 2 - center
-  return card
-}
-
-function animateCards(before, current) {
-  const after = visibleRects()
-  for (const [card, end] of after) {
-    const start = before.get(card)
-    if (!start && card !== current) continue
-    const x = start ? start.left - end.left : 0
-    const y = start ? start.top - end.top : 18
-    const sx = start ? start.width / end.width : 0.96
-    const sy = start ? start.height / end.height : 0.96
-    if (Math.abs(x) + Math.abs(y) < 1 && Math.abs(sx - 1) + Math.abs(sy - 1) < 0.01) continue
-    if (card === current) card.dataset.moving = ''
-    const animation = card.animate(
-      [
-        { transform: `translate(${x}px, ${y}px) scale(${sx}, ${sy})`, opacity: start ? 1 : 0.62 },
-        { transform: 'none', opacity: 1 },
-      ],
-      {
-        duration: start ? 520 : 250,
-        easing: 'cubic-bezier(.22,.72,.22,1)',
-      },
-    )
-    animations.set(card, animation)
-    animation.onfinish = () => {
-      if (animations.get(card) !== animation) return
-      animations.delete(card)
-      card.removeAttribute('data-moving')
-    }
-  }
-}
-
-async function focusCurrent({ animate = false, focus = false } = {}) {
-  const ticket = ++revision
-  const shouldAnimate = animate && !appearance.reduceMotion && !systemMotion.matches
-  const before = shouldAnimate ? visibleRects() : null
-  await nextTick()
-  if (ticket !== revision) return
-  stopAnimations()
-  const card = centerCurrent()
-  if (!card) return
-  if (before) animateCards(before, card)
-  if (focus) card.querySelector('.wall-detail')?.focus({ preventScroll: true })
-}
-
-// Capture the currently painted positions before Vue expands the next card.
-watch(
-  [() => player.id, () => player.queue.indexOf(player.id)],
-  ([id]) => {
-    const focus = keyboardSong === id || !!menuSong.value
-    menuSong.value = null
-    keyboardSong = undefined
-    focusCurrent({ animate: true, focus })
-  },
-  { flush: 'pre' },
-)
-
-function choose(song, event) {
-  if (event.detail === 0) keyboardSong = song.id
-  player.select(song.id)
-}
-
-function recenter() {
+  if (!box) return
+  if (tracks.value.length > 1 && !box.scrollTop) box.scrollTop = origin
+  lastY = box.scrollTop
+  const controls = parseFloat(getComputedStyle(box).getPropertyValue('--wall-controls-space'))
+  if (!box.clientWidth || !box.clientHeight) return
+  layout = wallLayout(box.clientWidth, box.clientHeight, controls, tracks.value.length)
+  camera = 0
   focusCurrent()
 }
-
-onMounted(() => {
-  async function updateColumns() {
-    const box = viewport.value
-    if (!box) return
-    const width = box.clientWidth
-    const nextColumns = width <= 540 ? 3 : width < 920 ? 6 : 8
-    columns.value = nextColumns
-    await nextTick()
-    if (!grid.value || !viewport.value) return
-    const style = getComputedStyle(grid.value.firstElementChild)
-    const rowStep = parseFloat(style.gridAutoRows) + parseFloat(style.rowGap)
-    const height = box.clientHeight
-    if (rowStep > 0) visibleRows.value = Math.max(1, Math.ceil(height / rowStep))
-    recenter()
-  }
-  updateColumns()
-  resize = new ResizeObserver(updateColumns)
-  resize.observe(viewport.value)
-  systemMotion.addEventListener('change', recenter)
+watch([() => player.id, () => player.queue.slice()], ([, queue], [, old]) => {
+  const focus = !!menuSong.value || picked?.focus
+  menuSong.value = null
+  picked = null
+  if (queue.length !== old.length || queue.some((key, i) => key !== old[i])) nextTick(rebuild)
+  else focusCurrent({ animate: true, focus })
 })
-watch(() => appearance.reduceMotion, recenter)
+watch(() => appearance.reduceMotion, rebuild)
+onMounted(() => {
+  const box = viewport.value
+  rebuild()
+  resize = new ResizeObserver(rebuild)
+  resize.observe(box)
+  systemMotion.addEventListener('change', rebuild)
+})
 onBeforeUnmount(() => {
-  revision++
-  stopAnimations()
+  cancelAnimationFrame(frame)
   resize?.disconnect()
-  systemMotion.removeEventListener('change', recenter)
+  systemMotion.removeEventListener('change', rebuild)
 })
 </script>
 
@@ -224,7 +162,7 @@ onBeforeUnmount(() => {
       role="region"
       aria-label="播放队列"
       tabindex="0"
-      @scroll.passive="wrapWall"
+      @scroll.passive="pan"
       @pointerdown="down"
       @pointermove="move"
       @pointerup="up"
@@ -233,77 +171,33 @@ onBeforeUnmount(() => {
       @click.capture="click"
       @dragstart.prevent
     >
-      <div v-if="tracks.length" ref="grid" class="wall-cycles">
-        <div
-          v-for="cycle in cycles"
-          :key="cycle"
-          class="wall-grid"
-          :aria-hidden="cycle !== 0 || undefined"
-          :style="{ '--wall-columns': columns, order: cycle }"
-        >
-          <div
-            class="wall-repeats"
-            :class="{
-              'wall-repeats-solo': tracks.length === 1,
-              'wall-repeats-short': tracks.length <= 3,
-            }"
-            aria-hidden="true"
-          >
-            <div class="wall-repeat-bands">
-              <i
-                v-for="(cover, index) in repeatCovers"
-                :key="index"
-                :style="{
-                  '--repeat-cover': 'url(' + JSON.stringify(cover) + ')',
-                  '--repeat-band-crop': (index % 4) * 17 + '%',
-                }"
-              />
-            </div>
-            <div
-              v-for="(tile, index) in tiles.repeats"
-              :key="tile.row + ':' + tile.col"
-              class="wall-repeat"
-              :style="{
-                '--repeat-image': 'url(' + JSON.stringify(tile.cover) + ')',
-                '--repeat-row': tile.row,
-                '--repeat-col': tile.col,
-                '--repeat-crop': index % 5,
-              }"
-            ></div>
-          </div>
+      <div
+        v-if="tracks.length"
+        class="wall-plane"
+        :class="{ 'wall-solo': tracks.length === 1 }"
+        :style="{ '--extent': origin * 2 + 'px' }"
+      >
+        <div class="wall-grid">
           <article
-            v-for="(song, index) in tracks"
-            :key="song.id"
+            v-for="tile in tiles"
+            :key="tile.key"
             class="wall-tile"
-            :class="{
-              'wall-current': !cycle && song.id === player.id,
-              'wall-featured': song.id === player.id,
-            }"
-            :style="tiles.positions[index]"
-            :data-track-id="song.id"
+            :class="{ 'wall-current': tile.active, 'wall-featured': tile.active }"
+            :data-moving="tile.active && moving ? '' : undefined"
+            :style="tile.style"
+            :data-track-id="tile.song.id"
           >
-            <img
-              :src="song.cover"
-              alt=""
-              :loading="song.id === player.id ? 'eager' : 'lazy'"
-              decoding="async"
-            />
-            <template v-if="song.id === player.id">
+            <img :key="tile.song.id" :src="tile.song.cover" alt="" decoding="async" />
+            <template v-if="tile.active">
               <div class="wall-current-title">
                 <small>{{ player.playing ? '正在播放' : '当前曲目' }}</small>
-                <h2>{{ song.title }}</h2>
-                <p>{{ song.artist }}</p>
+                <h2>{{ tile.song.title }}</h2>
+                <p>{{ tile.song.artist }}</p>
               </div>
-              <QueueLyrics :key="song.id" />
+              <QueueLyrics :key="tile.song.id" />
               <div class="wall-corner-actions">
-                <FavoriteButton
-                  :tabindex="cycle ? -1 : undefined"
-                  class="wall-round wall-favorite"
-                  current
-                  :song="song"
-                />
+                <FavoriteButton class="wall-round wall-favorite" current :song="tile.song" />
                 <RouterLink
-                  :tabindex="cycle ? -1 : undefined"
                   class="wall-round wall-detail"
                   :to="playerFromQueue(route.query)"
                   aria-label="打开播放详情"
@@ -314,7 +208,6 @@ onBeforeUnmount(() => {
               </div>
               <div class="wall-current-actions">
                 <button
-                  :tabindex="cycle ? -1 : undefined"
                   class="wall-round wall-play"
                   :aria-label="player.playing ? '暂停当前曲目' : '播放当前曲目'"
                   @click="player.toggle"
@@ -324,7 +217,6 @@ onBeforeUnmount(() => {
                 </button>
                 <span class="wall-time">{{ timeLabel }}</span>
                 <button
-                  :tabindex="cycle ? -1 : undefined"
                   class="wall-round wall-more"
                   type="button"
                   aria-label="更多操作"
@@ -336,7 +228,6 @@ onBeforeUnmount(() => {
                 </button>
               </div>
               <input
-                :tabindex="cycle ? -1 : undefined"
                 class="wall-progress"
                 type="range"
                 min="0"
@@ -352,14 +243,13 @@ onBeforeUnmount(() => {
             </template>
             <button
               v-else
-              :tabindex="cycle ? -1 : undefined"
               class="wall-pick"
-              :aria-label="'播放 ' + song.title"
-              @click="choose(song, $event)"
+              :aria-label="'播放 ' + tile.song.title"
+              @click="choose(tile, $event)"
             >
-              <span class="wall-tile-label">
-                <b>{{ song.title }}</b>
-                <small>{{ song.artist }}</small>
+              <span v-if="!tile.compact" class="wall-tile-label">
+                <b>{{ tile.song.title }}</b>
+                <small>{{ tile.song.artist }}</small>
               </span>
             </button>
           </article>

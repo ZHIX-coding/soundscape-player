@@ -106,7 +106,8 @@
   user-select: none;
   cursor: grab;
   height: 100%;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overflow-anchor: none;
   scrollbar-width: none;
   overscroll-behavior: contain;
@@ -115,92 +116,27 @@
 .wall-viewport:focus-visible {
   outline-offset: -3px;
 }
-.wall-cycles {
-  display: flex;
-  flex-direction: column;
-  overflow-anchor: none;
+.wall-plane {
+  width: 100%;
+  height: var(--extent);
+}
+.wall-plane.wall-solo {
+  width: 100%;
+  height: 100%;
+  cursor: default;
+  background: radial-gradient(ellipse at center, #46373e, #151316 74%);
 }
 .wall-grid {
-  flex: none;
-  --wall-feature: min(68cqh, 46vw, 610px);
-  width: 118%;
-  --wall-row-height: calc((var(--wall-feature) * 1.18 - 2 * var(--wall-gap)) / 3);
-  --wall-row-step: calc(var(--wall-row-height) + var(--wall-gap));
-  --wall-col-step: calc((100% + var(--wall-gap)) / var(--wall-columns));
-  --wall-end-space: 0px;
-  display: grid;
-  grid-template-columns: repeat(var(--wall-columns), minmax(0, 1fr));
-  grid-auto-rows: var(--wall-row-height);
-  gap: var(--wall-gap);
-  padding-bottom: var(--wall-gap);
-  position: relative;
+  position: sticky;
+  inset: 0 auto auto 0;
+  width: 100cqw;
+  height: 100cqh;
+  overflow: clip;
   isolation: isolate;
 }
-.wall-repeats {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.wall-repeat-bands {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  gap: var(--wall-gap);
-  overflow: hidden;
-  background: #181618;
-}
-.wall-repeat-bands i {
-  flex: 0 0 calc(var(--wall-col-step) - var(--wall-gap));
-  min-width: 0;
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0 calc(var(--wall-row-step) - var(--wall-gap)),
-      #181618 calc(var(--wall-row-step) - var(--wall-gap)) var(--wall-row-step)
-    ),
-    linear-gradient(var(--repeat-band-shade, #17141acd), var(--repeat-band-shade, #17141acd)),
-    var(--repeat-cover);
-  background-position:
-    0 var(--wall-end-space),
-    center,
-    var(--repeat-band-crop) var(--wall-end-space);
-  background-size:
-    100% var(--wall-row-step),
-    100% 100%,
-    auto var(--wall-row-step);
-  background-repeat: repeat-y, no-repeat, repeat;
-}
-.wall-repeat {
-  position: absolute;
-  top: calc(var(--wall-end-space) + var(--repeat-row) * var(--wall-row-step));
-  left: calc(var(--repeat-col) * var(--wall-col-step));
-  width: calc(var(--wall-col-step) - var(--wall-gap));
-  height: var(--wall-row-height);
-  overflow: hidden;
-  border-radius: 3px;
-  border: none;
-  background-image:
-    linear-gradient(var(--repeat-shade, #17141a91), var(--repeat-shade, #17141a91)),
-    var(--repeat-image);
-  background-position: center;
-  background-size: cover;
-}
-.wall-repeats-short {
-  --repeat-band-shade: #17141ae0;
-  --repeat-shade: #17141abb;
-}
-.wall-repeats-solo .wall-repeat {
-  background-size:
-    cover,
-    auto calc(113% + var(--repeat-crop) * 11%);
-  background-position:
-    center,
-    calc(18% + var(--repeat-crop) * 16%) calc(68% - var(--repeat-crop) * 11%);
-}
 .wall-tile {
-  position: relative;
+  position: absolute;
+  inset: 0 auto auto 0;
   display: block;
   overflow: hidden;
   min-width: 0;
@@ -225,6 +161,17 @@
   transition:
     transform 0.42s ease,
     opacity 0.2s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .queue-wall:not(.reduce-motion) .wall-current[data-moving] img {
+    animation: wall-reveal 260ms ease-out;
+  }
+}
+@keyframes wall-reveal {
+  from {
+    opacity: 0.58;
+    transform: scale(1.035);
+  }
 }
 .wall-tile::after {
   content: '';
@@ -284,6 +231,14 @@
     radial-gradient(ellipse at 31% 52%, #140f19af, #140f1933 53%, transparent 73%),
     linear-gradient(0deg, #140f19ed 0%, transparent 28%, transparent 72%, #140f198c);
 }
+.wall-current[data-moving] > :not(img) {
+  transition: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.wall-current > :not(img) {
+  transition: opacity 0.18s ease;
+}
 .wall-current-title {
   position: absolute;
   inset: clamp(14px, 2vw, 29px) 114px auto clamp(14px, 2.4vw, 35px);
@@ -325,12 +280,6 @@
   backdrop-filter: blur(13px) brightness(0.68);
   mask-image: linear-gradient(180deg, transparent 6%, black 34%, black 69%, transparent 95%);
   background: linear-gradient(100deg, #12111788, #12111728);
-}
-.wall-grid {
-  user-select: none;
-}
-.wall-grid[data-swiping] * {
-  cursor: grabbing;
 }
 .wall-tile:not(.wall-featured) img {
   filter: saturate(0.76);
@@ -537,11 +486,6 @@
 .dock.queue-dock .dock-track {
   flex: 1;
 }
-@media (max-width: 919px) {
-  .wall-grid {
-    --wall-feature: min(67cqh, 74vw, 550px);
-  }
-}
 @media (max-height: 615px) {
   .wall-featured {
     padding: 0 13px 3px;
@@ -582,11 +526,7 @@
   .wall-viewport {
     --wall-controls-space: 92;
   }
-  .wall-grid {
-    --wall-feature: min(65cqh, 90vw);
-    width: 100%;
-    --wall-row-height: calc((var(--wall-feature) - 2 * var(--wall-gap)) / 3);
-  }
+
   .wall-featured {
     margin-inline: 0;
   }
@@ -603,6 +543,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .wall-current > :not(img),
   .wall-tile img,
   .wall-lyrics.is-playing .wall-lyric,
   .wall-lyrics .lyric-text {
@@ -658,6 +599,14 @@
 }
 .queue-panel header {
   margin-bottom: 0;
+}
+.queue-panel .queue-count {
+  margin-inline-start: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: .72;
+  white-space: nowrap;
 }
 .queue-panel .modal-header-actions {
   display: flex;
