@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, nextTick } from 'vue'
+import { computed, ref, nextTick, watch, onBeforeUnmount } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import PlaylistArtwork from './PlaylistArtwork.vue'
 import { vHorizontalSwipe } from '../horizontalSwipe'
@@ -26,17 +26,79 @@ const echoes = computed(() => {
     ),
   ].slice(0, 6)
 })
+// Adjacent slots keep their identity across the wrap. Only offstage slots are recycled.
+const target = ref(0)
+const position = ref(0)
+let frame
+function snap() {
+  cancelAnimationFrame(frame)
+  position.value = target.value
+}
+watch(() => props.collections.map((c) => c.id).join('|'), snap)
+onBeforeUnmount(() => cancelAnimationFrame(frame))
+function drag(dx) {
+  cancelAnimationFrame(frame)
+  if (!dx) {
+    settle()
+    return
+  }
+  const width = strip.value.querySelector('[data-depth="0"]')?.offsetWidth || 300
+  const distance = Math.min(1, Math.abs(dx) / width)
+  const direction = -Math.sign(dx)
+  const atEdge =
+    props.collections.length === 2 && (index.value + direction < 0 || index.value + direction > 1)
+  position.value = target.value + direction * distance * (atEdge ? 0.12 : 1)
+  return !atEdge
+}
+function settle() {
+  cancelAnimationFrame(frame)
+  if (appearance.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return snap()
+  const from = position.value
+  const start = performance.now()
+  const duration = 190 + Math.min(1, Math.abs(target.value - from)) * 200
+  function tick(now) {
+    const t = Math.max(0, Math.min(1, (now - start) / duration))
+    position.value = target.value + (from - target.value) * (1 - t) ** 3
+    if (t < 1) frame = requestAnimationFrame(tick)
+  }
+  frame = requestAnimationFrame(tick)
+}
 const cards = computed(() => {
   const n = props.collections.length
-  const first = -Math.min(5, Math.floor(n / 2))
-  return Array.from({ length: Math.min(n, 11) }, (_, i) => {
-    const offset = first + i
-    return { offset, item: props.collections[(index.value + offset + n) % n] }
+  if (!n) return []
+  const radius = n === 1 ? 0 : Math.min(3, Math.ceil(n / 2))
+  return Array.from({ length: 2 * radius + 1 }, (_, i) => {
+    const offset = i - radius
+    const slot = target.value + offset
+    const item = props.collections[(index.value + offset + n) % n]
+    const x = slot - position.value
+    const d = Math.abs(x)
+    const near = Math.min(1, d)
+    const far = Math.max(0, d - 1)
+    // With two playlists the neighbour stays on its own side instead of appearing twice.
+    const fade =
+      n === 2
+        ? Number(index.value + offset >= 0 && index.value + offset < n)
+        : Math.min(1, Math.max(0, Math.ceil(n / 2) - d), Math.max(0, 3 - d))
+    const style = {
+      '--x': Math.sign(x) * (near + 0.77 * far),
+      '--scale': Math.max(0.34, 1 - 0.32 * near - 0.25 * far),
+      '--tilt': Math.sign(x) * near * -9 + 'deg',
+      opacity: Math.max(0, 1 - 0.23 * near - 0.37 * far) * fade,
+      zIndex: Math.round(100 - d * 20),
+      pointerEvents: fade < 0.5 ? 'none' : undefined,
+    }
+    return { item, offset, slot, style, hidden: fade < 0.5 }
   })
 })
 function step(delta) {
   const n = props.collections.length
-  if (n > 1) emit('select', props.collections[(index.value + delta + n) % n].id)
+  if (n <= 1) return
+  if (n === 2) delta = index.value === 0 ? 1 : -1
+  target.value += delta
+  emit('select', props.collections[(index.value + delta + n) % n].id)
+  settle()
 }
 async function keyboard(delta) {
   step(delta)
@@ -47,16 +109,18 @@ async function keyboard(delta) {
 <template>
   <div class="home-stage">
     <section class="home-wall" :class="{ 'reduce-motion': appearance.reduceMotion }">
-      <div class="discovery-bar">
-        <button @click="emit('create')">
-          <Plus :size="17" />
-          新建歌单
-        </button>
-      </div>
+      <button class="shelf-add" aria-label="新建歌单" data-hint @click="emit('create')">
+        <Plus :size="21" />
+      </button>
       <template v-if="current">
         <nav
           ref="strip"
-          v-horizontal-swipe="{ step, enabled: () => collections.length > 1 }"
+          v-horizontal-swipe="{
+            step,
+            onDrag: drag,
+            verticalWheel: true,
+            enabled: () => collections.length > 1,
+          }"
           class="record-strip playlist-rail"
           aria-label="我的歌单"
           @keydown.left.prevent="keyboard(-1)"
@@ -73,20 +137,20 @@ async function keyboard(delta) {
             :data-depth="3 + Math.floor(i / 2)"
             :style="{ '--side': i % 2 ? 1 : -1, '--depth': 3 + Math.floor(i / 2) }"
           />
-          <TransitionGroup name="record">
-            <button
-              v-for="{ item, offset } in cards"
-              :key="item.id"
-              class="record"
-              :style="{ '--side': Math.sign(offset), '--depth': Math.abs(offset) }"
-              :data-depth="Math.abs(offset)"
-              :aria-label="(offset ? '选择 ' : '打开 ') + item.name"
-              :tabindex="offset ? -1 : 0"
-              @click="offset ? step(offset) : emit('enter', item.id)"
-            >
-              <PlaylistArtwork :item="item" />
-            </button>
-          </TransitionGroup>
+
+          <button
+            v-for="{ item, offset, slot, style, hidden } in cards"
+            :key="slot"
+            :aria-hidden="hidden || undefined"
+            class="record shelf-card"
+            :style="style"
+            :data-depth="Math.abs(offset)"
+            :aria-label="(offset ? '选择 ' : '打开 ') + item.name"
+            :tabindex="offset ? -1 : 0"
+            @click="offset ? step(offset) : emit('enter', item.id)"
+          >
+            <PlaylistArtwork :item="item" />
+          </button>
         </nav>
         <div class="record-caption">
           <div :key="current.id" aria-live="polite">
@@ -100,6 +164,68 @@ async function keyboard(delta) {
   </div>
 </template>
 <style scoped>
+.shelf-add {
+  position: fixed;
+  right: clamp(18px, 3vw, 54px);
+  bottom: calc(25px + env(safe-area-inset-bottom));
+  z-index: 8;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: white;
+  color: #282826;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 3px 18px #18161214,
+    inset 0 0 0 1px #1716130a;
+  transition:
+    transform 0.18s,
+    background 0.18s;
+}
+.shelf-add:hover {
+  transform: translateY(-2px);
+  background: #efefed;
+}
+.playlist-rail .record.shelf-card {
+  display: block;
+  translate: none;
+  transition: none;
+  transform: translate3d(calc(-50% + var(--x) * max(95%, 24vw)), -50%, 0) perspective(1200px)
+    rotateY(var(--tilt)) scale(var(--scale));
+  filter: none;
+  outline: none;
+  box-shadow:
+    0 22px 44px -22px #20191561,
+    0 1px 6px #100b0610;
+}
+.playlist-rail .shelf-card:focus-visible {
+  outline: 2px solid #303030;
+  outline-offset: 5px;
+}
+.playlist-rail .echo {
+  z-index: -1;
+}
+@media (max-width: 900px) {
+  .shelf-add {
+    bottom: calc(var(--home-clearance) + 8px);
+    width: 42px;
+    height: 42px;
+  }
+  .playlist-rail .record.shelf-card {
+    transform: translate3d(calc(-50% + var(--x) * 96%), -50%, 0) scale(var(--scale));
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .shelf-add {
+    bottom: calc(var(--home-clearance) + 4px);
+  }
+  .home-wall .record-caption {
+    align-self: center;
+    grid-row: 1/3;
+  }
+}
+
 .playlist-rail .record .playlist-art {
   width: 100%;
   height: 100%;

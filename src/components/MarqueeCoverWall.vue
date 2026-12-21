@@ -129,7 +129,10 @@ function preventDragClick(e) {
 </script>
 
 <template>
-  <div class="marquee-wall" :class="{ paused: paused || appearance.reduceMotion }">
+  <div
+    class="marquee-wall"
+    :class="{ paused: paused || appearance.reduceMotion, reduced: appearance.reduceMotion }"
+  >
     <div
       v-for="(row, index) in visibleRows"
       :key="index"
@@ -182,7 +185,10 @@ function preventDragClick(e) {
               <i />
               <i />
             </span>
-            <span class="home-cover-label">{{ song.artist }} — {{ song.title }}</span>
+            <span class="home-cover-label">
+              <strong>{{ song.title }}</strong>
+              <small>{{ song.artist }}</small>
+            </span>
             <span class="home-cover-play" aria-hidden="true"><Play /></span>
           </button>
         </div>
@@ -290,15 +296,15 @@ function preventDragClick(e) {
 
 .home-cover img {
   filter: saturate(0.84) contrast(0.97);
-  transition: filter 260ms ease;
+  transition: filter 140ms ease;
 }
 .home-cover:is(:hover, :focus-visible, [aria-current]) img {
-  filter: saturate(1.06) contrast(1);
+  filter: none;
 }
 .home-cover[aria-current] img,
 .home-result[aria-current] img {
-  outline: 2px solid #171510a6;
-  outline-offset: -2px;
+  outline: 2px solid #fffffff2;
+  outline-offset: -4px;
   border-radius: inherit;
 }
 .home-equalizer {
@@ -325,13 +331,13 @@ function preventDragClick(e) {
   transform: scaleY(1);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home-equalizer.playing i {
+  .marquee-wall:not(.reduced) .home-equalizer.playing i {
     animation: home-beat 0.55s ease-in-out infinite alternate;
   }
-  .home-equalizer.playing i:nth-child(2) {
+  .marquee-wall:not(.reduced) .home-equalizer.playing i:nth-child(2) {
     animation-delay: -0.4s;
   }
-  .home-equalizer.playing i:nth-child(3) {
+  .marquee-wall:not(.reduced) .home-equalizer.playing i:nth-child(3) {
     animation-delay: -0.8s;
   }
 }
@@ -365,46 +371,44 @@ function preventDragClick(e) {
 }
 
 .home-cover-label {
-  inset: 50% 7px auto;
-  width: fit-content;
-  max-width: calc(100% - 14px);
-  margin-inline: auto;
-  padding: 6px 10px;
-  border-radius: 18px;
-  background: #fffffff5;
-  box-shadow: 0 2px 8px #14141426;
-  color: #141414;
-  font-size: clamp(11px, 1vw, 14px);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  transform: translateY(calc(-50% + 4px));
-}
-
-.home-cover-play {
-  right: 9px;
-  bottom: 9px;
-  display: grid;
-  width: 35px;
-  aspect-ratio: 1;
-  place-items: center;
-  border-radius: 50%;
-  background: #141414ed;
+  inset: auto 0 0;
+  padding: 19% 21% 7% 7%;
   color: white;
-  box-shadow: 0 1px 5px #14141436;
+  text-align: left;
+  background: linear-gradient(transparent, #09090a80 50%, #08080bc9);
+  text-shadow: 0 1px 6px #0005;
 }
-
+.home-cover-label strong,
+.home-cover-label small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-cover-label strong {
+  font-size: clamp(14px, calc(var(--home-tile) * 0.068), 22px);
+  font-weight: 650;
+}
+.home-cover-label small {
+  font-size: clamp(11px, calc(var(--home-tile) * 0.05), 16px);
+  margin-top: 3px;
+  color: #fffd;
+}
+.home-cover-play {
+  right: 6%;
+  bottom: 10%;
+  color: white;
+  display: grid;
+  place-items: center;
+}
 .home-cover-play svg {
-  width: 13px;
-  height: 13px;
+  width: clamp(14px, calc(var(--home-tile) * 0.068), 21px);
+  height: auto;
   fill: currentColor;
+  stroke: none;
 }
-
 .home-cover:is(:hover, :focus-visible) :is(.home-cover-label, .home-cover-play) {
   opacity: 1;
-}
-
-.home-cover:is(:hover, :focus-visible) .home-cover-label {
-  transform: translateY(-50%);
 }
 .home-marquee-row {
   touch-action: pan-y pinch-zoom;
@@ -421,9 +425,6 @@ function preventDragClick(e) {
       calc((100dvh - var(--home-header) - var(--home-clearance) - 2 * var(--home-gap) - 48px) / 3),
       50vw
     );
-  }
-  .home-cover-play {
-    width: 30px;
   }
 }
 @media (max-height: 510px) and (orientation: landscape) {

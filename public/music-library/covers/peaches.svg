@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <title>Peaches — Justin Bieber</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#fff1cb"/><stop offset="1" stop-color="#f7cdad"/></linearGradient>
+    <radialGradient id="blush" cx=".32" cy=".23" r=".82"><stop stop-color="#ffda81"/><stop offset=".45" stop-color="#ff9960"/><stop offset=".76" stop-color="#ee5c47"/><stop offset="1" stop-color="#992e35"/></radialGradient>
+    <radialGradient id="cheek" cx=".77" cy=".22" r=".75"><stop stop-color="#ffcf77"/><stop offset=".54" stop-color="#ff8051"/><stop offset="1" stop-color="#a52f39"/></radialGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch"/></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H640V640H0z"/>
+  <g fill="#243c34" text-anchor="middle">
+    <text x="324" y="59" font-family="Arial,sans-serif" font-size="20" font-weight="700" letter-spacing="8">JUSTIN BIEBER</text>
+    <text x="316" y="196" font-family="Georgia,serif" font-weight="bold" font-style="italic" font-size="150" letter-spacing="-10">Peaches</text>
+  </g>
+  <ellipse cx="326" cy="561" rx="160" ry="13" fill="#b9604755"/>
+  <g transform="rotate(-12 320 393)">
+    <path fill="url(#blush)" d="M322 288C176 184 64 435 296 547Q318 556 331 573C355 530 508 507 501 365C497 280 409 221 322 288"/>
+    <path fill="url(#cheek)" d="M322 288C412 254 465 256 493 327C552 483 364 535 331 573C377 495 426 381 322 288"/>
+    <path fill="#223b31" d="M316 293Q328 239 300 211L315 204Q342 232 324 294Z"/>
+    <path fill="#295749" d="M324 260Q384 183 522 244Q414 312 324 260"/>
+    <path fill="#59794e" d="M324 260Q409 235 522 244Q408 315 324 260"/>
+  </g>
+  <path d="M0 0H640V640H0z" filter="url(#grain)" opacity=".16" style="mix-blend-mode:multiply"/>
+</svg>

@@ -1,7 +1,6 @@
 <script setup>
-import { computed, inject, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
-  Keyboard,
   Music2,
   Pause,
   Play,
@@ -12,6 +11,7 @@ import {
   VolumeX,
   PanelsTopLeft,
 } from 'lucide-vue-next'
+import RecentButton from './RecentButton.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import { queueLocation } from '../browseOrigin'
 import { vHorizontalSwipe } from '../horizontalSwipe'
@@ -49,7 +49,6 @@ watch(volumeOpen, (open, _, onCleanup) => {
 })
 
 const player = usePlayer()
-const openShortcuts = inject('openShortcuts', () => {})
 const volumePercent = computed(() => Math.round(player.volume * 100))
 const duration = computed(() => (Number.isFinite(player.duration) ? player.duration : 0))
 const progress = computed(() =>
@@ -175,15 +174,7 @@ function clearSeekHover() {
           <span>{{ volumePercent }}%</span>
         </div>
       </div>
-      <button
-        type="button"
-        class="home-icon home-shortcut-trigger"
-        aria-label="快捷键 (?)"
-        data-hint
-        @click="openShortcuts"
-      >
-        <Keyboard aria-hidden="true" />
-      </button>
+      <RecentButton />
     </div>
     <div
       class="home-seek"

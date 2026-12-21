@@ -1284,9 +1284,7 @@
     padding: 0;
   }
   .home-dock-actions::before,
-  .home-dock-actions > a,
-  .home-volume,
-  .home-shortcut-trigger {
+  .home-volume {
     display: none;
   }
   .home-icon,
@@ -1758,5 +1756,27 @@ body:has(.track-views) .home-dock {
   }
   .home-result {
     grid-template-columns: 44px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 470px) {
+  .home-dock .home-icon {
+    width: clamp(32px, 9vw, 38px);
+  }
+  .home-dock-actions .home-dock-heart {
+    display: none;
+  }
+  .home-dock-track {
+    gap: 6px;
+  }
+}
+@media (max-width: 350px) {
+  .home-dock-track img {
+    width: 31px;
+    height: 31px;
+    flex-basis: 31px;
+  }
+  .home-dock .home-icon {
+    width: 30px;
   }
 }

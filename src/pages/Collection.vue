@@ -127,7 +127,7 @@ function closePanel() {
 
 function saved(id) {
   search.value = ''
-  enter(id)
+  activeId.value = id
 }
 
 function addSelected() {

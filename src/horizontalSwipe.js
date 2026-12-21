@@ -1,7 +1,7 @@
 const subscriptions = new WeakMap()
 
 export const vHorizontalSwipe = {
-  mounted(surface, { value: { step, enabled, verticalWheel, scrollParent } }) {
+  mounted(surface, { value: { step, enabled, verticalWheel, scrollParent, onDrag } }) {
     const controller = new AbortController()
     subscriptions.set(surface, controller)
     const listen = (type, handler, options) => {
@@ -15,6 +15,7 @@ export const vHorizontalSwipe = {
     let wheelStepped = false
 
     function resetPointer() {
+      if (pointer?.axis === 'horizontal') onDrag?.(0)
       pointer = null
       surface.removeAttribute('data-swiping')
       surface.style.removeProperty('--swipe-x')
@@ -48,13 +49,17 @@ export const vHorizontalSwipe = {
       }
       if (pointer.axis === 'vertical' && pointer.pan) pointer.pan.scrollTop = pointer.top - dy
       if (pointer.axis === 'horizontal') {
+        if (onDrag) {
+          pointer.blocked = onDrag(dx) === false
+          return
+        }
         surface.style.setProperty('--swipe-x', Math.max(-120, Math.min(120, dx * 0.75)) + 'px')
       }
     })
     listen('pointerup', (event) => {
       if (pointer?.id !== event.pointerId) return
       const dx = event.clientX - pointer.x
-      const shouldStep = pointer.axis === 'horizontal' && Math.abs(dx) >= 40
+      const shouldStep = !pointer.blocked && pointer.axis === 'horizontal' && Math.abs(dx) >= 40
       resetPointer()
       if (shouldStep && enabled()) step(dx < 0 ? 1 : -1)
     })
