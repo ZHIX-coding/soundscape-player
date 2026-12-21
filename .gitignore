@@ -3,4 +3,5 @@ dist/
 *.log
 .env*.local
 /music-library.local/
-
+/.local-userdata.json
+/.local-userdata.json.tmp

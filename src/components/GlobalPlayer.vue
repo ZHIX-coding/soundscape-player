@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, inject, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   SkipBack,
@@ -7,6 +7,8 @@ import {
   Play,
   Pause,
   Volume2,
+  VolumeX,
+  Keyboard,
   ListMusic,
   PanelsTopLeft,
   ChevronUp,
@@ -20,7 +22,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-vue-next'
 import { playerFromQueue, queueFromPlayer, queueLocation } from '../browseOrigin'
-import { usePlayer, useMusic } from '../stores/music'
+import { usePlayer } from '../stores/music'
 import { songs } from '../data/songs'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
@@ -30,7 +32,7 @@ import HomeFloatingDock from './HomeFloatingDock.vue'
 defineProps({ compact: Boolean, nowPlaying: Boolean })
 const route = useRoute()
 const p = usePlayer(),
-  m = useMusic(),
+  openShortcuts = inject('openShortcuts', () => {}),
   panel = ref('')
 const preview = ref(null)
 function previewSeek(event) {
@@ -119,8 +121,7 @@ function changeTrack(offset) {
   if (canSwipe()) p.step(offset)
 }
 function cycle() {
-  p.mode = p.modes[(p.modes.indexOf(p.mode) + 1) % p.modes.length]
-  m.notify(p.mode)
+  p.cycleMode()
 }
 </script>
 <template>
@@ -168,7 +169,8 @@ function cycle() {
           compact ? playerFromQueue(route.query) : { path: '/player', query: { from: route.path } }
         "
         aria-label="正在播放"
-        :aria-description="canSwipe() ? '左右滑动、拖动或按方向键切换歌曲' : undefined" data-hint
+        :aria-description="canSwipe() ? '左右滑动、拖动或按方向键切换歌曲' : undefined"
+        data-hint
         @keydown.left.prevent="changeTrack(-1)"
         @keydown.right.prevent="changeTrack(1)"
       >
@@ -190,7 +192,8 @@ function cycle() {
       <button
         v-if="nowPlaying"
         class="icon mobile-playback-settings"
-        aria-label="播放设置" data-hint
+        aria-label="播放设置"
+        data-hint
         @click="panel = '播放设置'"
       >
         <SlidersHorizontal />
@@ -201,17 +204,23 @@ function cycle() {
           <Repeat1 v-else-if="p.mode === '单曲循环'" />
           <Repeat v-else />
         </button>
-        <button class="icon wide-only" aria-label="音量" @click="panel = '音量'">
-          <Volume2 />
+        <button class="icon wide-only" aria-label="音量" data-hint @click="panel = '音量'">
+          <Volume2 v-if="p.volume" />
+          <VolumeX v-else />
+        </button>
+        <button
+          type="button"
+          class="icon wide-only"
+          aria-label="快捷键 (?)"
+          data-hint
+          @click="openShortcuts"
+        >
+          <Keyboard />
         </button>
         <button class="icon" aria-label="队列列表" data-hint @click="panel = '列表'">
           <ListMusic />
         </button>
-        <RouterLink
-          class="icon"
-          :to="queueFromPlayer(route.query)"
-          aria-label="队列拼贴" data-hint
-        >
+        <RouterLink class="icon" :to="queueFromPlayer(route.query)" aria-label="队列拼贴" data-hint>
           <PanelsTopLeft />
         </RouterLink>
       </div>
@@ -220,7 +229,8 @@ function cycle() {
   <button
     v-if="compact"
     class="wall-round wall-queue-button"
-    aria-label="队列列表" data-hint
+    aria-label="队列列表"
+    data-hint
     @click="panel = '列表'"
   >
     <ListMusic />
@@ -236,7 +246,8 @@ function cycle() {
       <button
         class="icon"
         type="button"
-        aria-label="定位当前曲目" data-hint
+        aria-label="定位当前曲目"
+        data-hint
         @click="locateCurrentTrack"
       >
         <LocateFixed aria-hidden="true" />

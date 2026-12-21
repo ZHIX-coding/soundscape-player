@@ -92,6 +92,7 @@ try {
   await btn('返回展厅')
   await btn('最近播放')
   await btn('清空记录')
+  await btn('确认清空')
   await p.getByText('还没有播放记录').waitFor()
   await btn('关闭')
   await search.click()

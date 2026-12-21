@@ -36,6 +36,10 @@ try {
   await p.locator('.layout-split').waitFor()
   await click('.now-dock .play')
   const position = () => p.locator('.now-dock input[type="range"]').first().inputValue()
+  await p.locator('.now-dock .play[aria-label="播放"]').waitFor()
+  await p.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
   const before = await position()
   const box = await p.locator('.lyrics').boundingBox()
   const x = box.x + box.width * 0.55

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject, ref, toRefs, watch } from 'vue'
+import { computed, inject, toRefs, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import DiscoveryGallery from '../components/DiscoveryGallery.vue'
 import { findTracks } from '../search'
@@ -16,6 +16,10 @@ const { genre, order } = toRefs(inject('filters'))
 const catalog = computed(() => songs.filter((song) => !song.id.startsWith('local-')))
 const tracks = computed(() => {
   const result = catalog.value.filter((song) => !genre.value || song.genre === genre.value)
+  if (order.value === 'plays')
+    result.sort(
+      (a, b) => (Number(player.listenCounts[b.id]) || 0) - (Number(player.listenCounts[a.id]) || 0),
+    )
   if (order.value === 'title') result.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'))
   if (order.value === 'duration') result.sort((a, b) => a.duration - b.duration)
   return result

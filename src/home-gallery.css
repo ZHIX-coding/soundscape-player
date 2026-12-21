@@ -1285,7 +1285,8 @@
   }
   .home-dock-actions::before,
   .home-dock-actions > a,
-  .home-volume {
+  .home-volume,
+  .home-shortcut-trigger {
     display: none;
   }
   .home-icon,

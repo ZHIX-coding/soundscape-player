@@ -1,3 +1,91 @@
-import { defineConfig } from 'vite'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
-export default defineConfig({ plugins: [vue()], base: './' })
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url))
+const backupFile = path.join(rootDir, '.local-userdata.json')
+
+function localUserDataPlugin() {
+  let pending = Promise.resolve()
+  async function readBackup() {
+    try {
+      return JSON.parse(await fs.readFile(backupFile, 'utf8'))
+    } catch (error) {
+      if (error.code === 'ENOENT') return {}
+      throw error
+    }
+  }
+  async function writeBackup(data) {
+    const snapshot = { ...(await readBackup()), ...data }
+    await fs.writeFile(backupFile + '.tmp', JSON.stringify(snapshot), { mode: 0o600 })
+    await fs.rename(backupFile + '.tmp', backupFile)
+  }
+  function attachMiddleware(middlewares) {
+    middlewares.use('/__local_userdata', async (req, res) => {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store')
+      const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+      const origin = req.headers.origin
+      if (
+        !local ||
+        req.headers['x-soundscape'] !== 'backup' ||
+        (origin &&
+          !['http://' + req.headers.host, 'https://' + req.headers.host].includes(origin)) ||
+        (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')
+      ) {
+        res.writeHead(403).end('{}')
+        return
+      }
+      try {
+        if (req.method === 'GET') {
+          res.end(JSON.stringify(await readBackup()))
+          return
+        }
+        if (req.method === 'POST') {
+          const chunks = []
+          let size = 0
+          for await (const chunk of req) {
+            size += chunk.length
+            if (size > 2 * 1024 * 1024) return res.writeHead(413).end('{}')
+            chunks.push(chunk)
+          }
+          const data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          if (!data || typeof data !== 'object' || Array.isArray(data))
+            return res.writeHead(400).end('{}')
+          const job = pending.then(() => writeBackup(data))
+          pending = job.catch(() => {})
+          await job
+          res.end('{"ok":true}')
+          return
+        }
+      } catch (error) {
+        res.writeHead(error instanceof SyntaxError ? 400 : 500).end('{"ok":false}')
+        return
+      }
+      res.statusCode = 405
+      res.end('{}')
+    })
+  }
+
+  return {
+    name: 'soundscape-local-userdata',
+    configureServer(server) {
+      attachMiddleware(server.middlewares)
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    vue(),
+    mode !== 'browser-test' &&
+      loadEnv(mode, rootDir).VITE_LOCAL_BACKUP === 'true' &&
+      localUserDataPlugin(),
+  ],
+  base: './',
+  server: {
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.local-userdata.json*'] },
+  },
+}))

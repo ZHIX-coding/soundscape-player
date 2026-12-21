@@ -4,9 +4,13 @@ import { useRoute } from 'vue-router'
 import { read, save } from './persistence'
 import HomeTopBar from './components/HomeTopBar.vue'
 import GlobalPlayer from './components/GlobalPlayer.vue'
-import { useMusic } from './stores/music'
+import ShortcutHelp from './components/ShortcutHelp.vue'
+import { installMediaSession, installPlaybackShortcuts } from './mediaControls'
+import { useMusic, usePlayer } from './stores/music'
 const m = useMusic(),
+  player = usePlayer(),
   route = useRoute(),
+  helpOpen = ref(false),
   searches = reactive(new Map()),
   search = computed({
     get: () => searches.get(route.path) ?? '',
@@ -45,6 +49,9 @@ watch(activeCollection, (id) => {
 })
 provide('activeCollection', activeCollection)
 provide('trackViews', reactive(new Map()))
+provide('openShortcuts', () => {
+  helpOpen.value = true
+})
 
 function dismissLayer(event) {
   if (
@@ -68,8 +75,19 @@ function dismissLayer(event) {
     back.click()
   }
 }
-onMounted(() => document.addEventListener('keydown', dismissLayer))
-onBeforeUnmount(() => document.removeEventListener('keydown', dismissLayer))
+
+let disposeMedia = () => {}
+let disposeShortcuts = () => {}
+onMounted(() => {
+  document.addEventListener('keydown', dismissLayer)
+  disposeMedia = installMediaSession(player)
+  disposeShortcuts = installPlaybackShortcuts({ player, music: m, helpOpen })
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', dismissLayer)
+  disposeMedia()
+  disposeShortcuts()
+})
 </script>
 <template>
   <a class="skip-link" href="#main-content" @click.prevent="$refs.main.focus()">跳到主要内容</a>
@@ -93,6 +111,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', dismissLayer))
     </p>
   </main>
   <GlobalPlayer :compact="route.path === '/queue'" :now-playing="route.path === '/player'" />
+  <ShortcutHelp v-if="helpOpen" @close="helpOpen = false" />
   <Transition>
     <div v-if="m.message" class="toast" role="status">{{ m.message }}</div>
   </Transition>

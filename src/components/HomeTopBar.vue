@@ -304,7 +304,7 @@ onUnmounted(() => {
           <b v-if="genres.length">排序方式</b>
           <div class="home-options" role="group" aria-label="排序方式">
             <button
-              v-for="(label, key) in { '': '默认', title: '曲名', duration: '时长' }"
+              v-for="(label, key) in { '': '默认', plays: '常听', title: '曲名', duration: '时长' }"
               :key="key"
               type="button"
               :aria-pressed="order === key"

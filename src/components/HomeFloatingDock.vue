@@ -1,7 +1,7 @@
 <script setup>
-import FavoriteButton from './FavoriteButton.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import {
+  Keyboard,
   Music2,
   Pause,
   Play,
@@ -12,6 +12,7 @@ import {
   VolumeX,
   PanelsTopLeft,
 } from 'lucide-vue-next'
+import FavoriteButton from './FavoriteButton.vue'
 import { queueLocation } from '../browseOrigin'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import { lyricAt } from '../data/lrc'
@@ -48,6 +49,7 @@ watch(volumeOpen, (open, _, onCleanup) => {
 })
 
 const player = usePlayer()
+const openShortcuts = inject('openShortcuts', () => {})
 const volumePercent = computed(() => Math.round(player.volume * 100))
 const duration = computed(() => (Number.isFinite(player.duration) ? player.duration : 0))
 const progress = computed(() =>
@@ -135,11 +137,7 @@ function clearSeekHover() {
       <button class="home-icon" aria-label="队列列表" data-hint @click="emit('queue')">
         <ListMusic />
       </button>
-      <RouterLink
-        class="home-icon"
-        :to="queueLocation(origin)"
-        aria-label="队列拼贴" data-hint
-      >
+      <RouterLink class="home-icon" :to="queueLocation(origin)" aria-label="队列拼贴" data-hint>
         <PanelsTopLeft aria-hidden="true" />
       </RouterLink>
       <div ref="volumeBox" class="home-volume" @keydown.esc.prevent="closeVolume">
@@ -147,7 +145,8 @@ function clearSeekHover() {
           ref="volumeButton"
           type="button"
           class="home-icon"
-          aria-label="音量" data-hint
+          aria-label="音量"
+          data-hint
           :aria-expanded="volumeOpen"
           @click="volumeOpen = !volumeOpen"
         >
@@ -176,6 +175,15 @@ function clearSeekHover() {
           <span>{{ volumePercent }}%</span>
         </div>
       </div>
+      <button
+        type="button"
+        class="home-icon home-shortcut-trigger"
+        aria-label="快捷键 (?)"
+        data-hint
+        @click="openShortcuts"
+      >
+        <Keyboard aria-hidden="true" />
+      </button>
     </div>
     <div
       class="home-seek"

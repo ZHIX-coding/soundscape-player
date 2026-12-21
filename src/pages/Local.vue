@@ -37,6 +37,10 @@ const matches = computed(() => {
     const text = [t.title, t.artist, t.album, t.fileName].join(' ').toLowerCase()
     return terms.every((q) => text.includes(q))
   })
+  if (view.order === 'plays')
+    list.sort(
+      (a, b) => (Number(player.listenCounts[b.id]) || 0) - (Number(player.listenCounts[a.id]) || 0),
+    )
   if (view.order === 'duration') list.sort((a, b) => a.duration - b.duration)
   if (['title', 'artist'].includes(view.order))
     list.sort((a, b) => a[view.order].localeCompare(b[view.order], 'zh-CN'))
@@ -176,6 +180,7 @@ function imported() {
           <ArrowDownWideNarrow />
           <select v-model="view.order" aria-label="排序">
             <option value="recent">最近导入</option>
+            <option value="plays">按常听</option>
             <option value="artist">按歌手</option>
             <option value="title">按曲名</option>
             <option value="duration">按时长</option>

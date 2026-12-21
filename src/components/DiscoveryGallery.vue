@@ -1,13 +1,21 @@
 <script setup>
 import { computed, inject, ref } from 'vue'
-import { History, ListMusic, MoreHorizontal, Play, Pause } from 'lucide-vue-next'
+import {
+  ChevronLeft,
+  History,
+  ListMusic,
+  MoreHorizontal,
+  Pause,
+  Play,
+  SearchX,
+} from 'lucide-vue-next'
 import { usePlayer } from '../stores/music'
 import { time } from '../persistence'
 import { songs } from '../data/songs'
 import FavoriteButton from './FavoriteButton.vue'
 import SearchLinks from './SearchLinks.vue'
-import { ChevronLeft, SearchX } from 'lucide-vue-next'
 import Modal from './Modal.vue'
+import ListeningStats from './ListeningStats.vue'
 import TrackViews from './TrackViews.vue'
 import TrackActions from './TrackActions.vue'
 import MarqueeCoverWall from './MarqueeCoverWall.vue'
@@ -25,17 +33,29 @@ const search = inject('search')
 const view = inject('discovery')
 const selected = ref(null)
 const recentOpen = ref(false)
-const recentSongs = computed(() => {
-  const byId = new Map(songs.map((s) => [s.id, s]))
-  return player.recent.map((id) => byId.get(id)).filter(Boolean)
-})
-function replay(song) {
-  recentOpen.value = false
+const confirmingClearHistory = ref(false)
 
+const hasListenHistory = computed(() => {
+  const recent = new Set(player.recent)
+  return songs.some(({ id }) => recent.has(id) || player.listenCounts[id] > 0)
+})
+
+function closeHistoryModal() {
+  recentOpen.value = false
+  confirmingClearHistory.value = false
+}
+
+function confirmClearHistory() {
+  player.clearRecent()
+  confirmingClearHistory.value = false
+}
+
+function replay(song) {
+  closeHistoryModal()
   player.select(song.id)
 }
-const count = computed(() => props.matches.length)
 
+const count = computed(() => props.matches.length)
 const listMode = computed(() => props.searching || view.list)
 function choose(song, expand = false) {
   emit('play', song, expand)
@@ -65,7 +85,12 @@ function closeList() {
           <Play v-if="view.paused" :size="16" />
           <Pause v-else :size="16" />
         </button>
-        <button aria-label="最近播放" data-hint @click="recentOpen = true">
+        <button
+          aria-label="最近播放"
+          aria-description="查看听歌记录与统计"
+          data-hint
+          @click="recentOpen = true"
+        >
           <History :size="17" />
         </button>
         <button aria-label="全部曲目" data-hint @click="view.list = true">
@@ -99,12 +124,18 @@ function closeList() {
               <small>{{ String(i + 1).padStart(2, '0') }}</small>
               <img :src="song.cover" alt="" loading="lazy" />
               <span class="index-title">{{ song.title }}</span>
-              <span class="index-artist">{{ song.artist }}</span>
+              <span class="index-artist">
+                {{ song.artist }}
+                <em v-if="player.listenCounts[song.id]" class="index-plays">
+                  · {{ player.listenCounts[song.id] }} 次
+                </em>
+              </span>
               <time>{{ time(song.duration) }}</time>
             </button>
             <div class="result-actions">
               <FavoriteButton :song="song" class="index-heart" />
-              <button data-hint
+              <button
+                data-hint
                 aria-haspopup="dialog"
                 class="index-more"
                 :aria-label="song.title + ' 更多操作'"
@@ -129,19 +160,26 @@ function closeList() {
       </div>
     </section>
 
-    <Modal v-if="recentOpen" title="最近播放" @close="recentOpen = false">
+    <Modal v-if="recentOpen" title="听歌记录与统计" @close="closeHistoryModal">
       <template #header-actions>
-        <button v-if="recentSongs.length" @click="player.clearRecent">清空记录</button>
+        <template v-if="hasListenHistory && confirmingClearHistory">
+          <button type="button" class="history-action" @click="confirmingClearHistory = false">
+            取消
+          </button>
+          <button type="button" class="history-action danger" @click="confirmClearHistory">
+            确认清空
+          </button>
+        </template>
+        <button
+          v-else-if="hasListenHistory"
+          type="button"
+          class="history-action"
+          @click="confirmingClearHistory = true"
+        >
+          清空记录
+        </button>
       </template>
-      <p v-if="!recentSongs.length" class="home-empty">还没有播放记录</p>
-      <button v-for="song in recentSongs" :key="song.id" class="recent-row" @click="replay(song)">
-        <img :src="song.cover" alt="" />
-        <span>
-          <b>{{ song.title }}</b>
-          <small>{{ song.artist }}</small>
-        </span>
-        <Play :size="16" />
-      </button>
+      <ListeningStats @play="replay" />
     </Modal>
     <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   </div>
@@ -171,6 +209,23 @@ function closeList() {
 }
 .wall-shortcuts button:hover {
   background: #eee;
+}
+.index-plays {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.72;
+}
+.history-action {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #76767c;
+  background: transparent;
+}
+.history-action:hover {
+  background: #1414160a;
+  color: #161618;
+  filter: none;
 }
 @media (max-width: 940px) {
   .wall-shortcuts {

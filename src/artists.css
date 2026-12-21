@@ -568,3 +568,44 @@
     }
   }
 }
+
+.rail-scrollbar {
+  padding: 10px 0 4px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+.rail-scrollbar-track {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: #e4e3dd;
+  overflow: hidden;
+  transition:
+    height 160ms ease,
+    background 160ms ease;
+}
+.rail-scrollbar:hover .rail-scrollbar-track,
+.rail-scrollbar.dragging .rail-scrollbar-track {
+  height: 10px;
+  background: #dad9d2;
+}
+.rail-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--thumb-left, 0%);
+  width: var(--thumb-width, 25%);
+  border-radius: inherit;
+  background: #7d7c75;
+  cursor: grab;
+  transition: background 160ms ease;
+}
+.rail-scrollbar:hover .rail-scrollbar-thumb,
+.rail-scrollbar.dragging .rail-scrollbar-thumb {
+  background: #242422;
+}
+.rail-scrollbar.dragging,
+.rail-scrollbar.dragging .rail-scrollbar-thumb {
+  cursor: grabbing;
+}

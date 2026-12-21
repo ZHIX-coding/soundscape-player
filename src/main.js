@@ -26,6 +26,7 @@ import './collection-gallery.css'
 import { restoreImports, restoreEdits } from './data/local'
 import { loadRemoteCatalog } from './data/remote'
 import { loadBrowserTestSongs } from './data/songs'
+import { syncUserData } from './persistence'
 const scrollPositions = new Map()
 const router = createRouter({
   history: createWebHashHistory(),
@@ -64,6 +65,10 @@ router.beforeEach((to, from) => {
 loadBrowserTestSongs()
   .then(() =>
     Promise.all([
+      import.meta.env.DEV &&
+        import.meta.env.MODE !== 'browser-test' &&
+        import.meta.env.VITE_LOCAL_BACKUP === 'true' &&
+        syncUserData(),
       restoreImports().catch(() => console.warn('本地音乐存储暂不可用')),
       import.meta.env.MODE !== 'browser-test' &&
         loadRemoteCatalog(
