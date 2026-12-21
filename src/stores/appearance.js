@@ -3,6 +3,10 @@ import { defineStore } from 'pinia'
 import { read, save } from '../persistence'
 
 export const lyricLayouts = [
+  { id: 'perspective', label: '透视' },
+  { id: 'print', label: '排印' },
+  { id: 'cut', label: '分镜' },
+
   { id: 'cinema', label: '沉浸' },
   { id: 'split', label: '双栏' },
   { id: 'single', label: '单句' },
@@ -21,31 +25,36 @@ export const backgroundStyles = [
 
 export const useAppearance = defineStore('appearance', () => {
   const stored = read('appearance', {})
-  const savedLayout = stored?.lyrics === 'list' ? 'static' : stored?.lyrics
-  const lyrics = ref(lyricLayouts.some(({ id }) => id === savedLayout) ? savedLayout : 'cinema')
-  const savedBackground = stored?.background === '封面' ? 'cover' : stored?.background
+  // Migrate the former fullscreen preferences once, then persist a single pair.
+  const savedLayout =
+    stored?.screenLyrics ?? (stored?.lyrics === 'list' ? 'static' : stored?.lyrics)
+  const savedBackground =
+    stored?.screenBackground ?? (stored?.background === '封面' ? 'cover' : stored?.background)
+  const lyrics = ref(
+    lyricLayouts.some((item) => item.id === savedLayout) ? savedLayout : 'perspective',
+  )
   const background = ref(
-    stored?.version !== 2 && savedLayout === 'poster'
-      ? 'refraction'
-      : backgroundStyles.some(({ id }) => id === savedBackground)
-        ? savedBackground
-        : 'album',
+    backgroundStyles.some((item) => item.id === savedBackground) ? savedBackground : 'refraction',
   )
   const glow = ref(Number.isFinite(stored?.glow) ? Math.max(0, Math.min(100, stored.glow)) : 42)
+  const lyricOffset = ref(
+    Number.isFinite(stored?.lyricOffset) ? Math.max(-3000, Math.min(3000, stored.lyricOffset)) : 0,
+  )
   const reduceMotion = ref(stored?.reduceMotion === true)
 
   watch(
-    [lyrics, background, reduceMotion, glow],
+    [lyrics, background, reduceMotion, glow, lyricOffset],
     () => {
       save('appearance', {
-        version: 2,
+        version: 3,
         lyrics: lyrics.value,
         background: background.value,
         glow: glow.value,
+        lyricOffset: lyricOffset.value,
         reduceMotion: reduceMotion.value,
       })
     },
     { immediate: true },
   )
-  return { lyrics, background, reduceMotion, glow }
+  return { lyrics, background, reduceMotion, glow, lyricOffset }
 })

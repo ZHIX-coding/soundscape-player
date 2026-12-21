@@ -5,9 +5,10 @@ import { usePlayer } from '../stores/music'
 import { lyricTimelineKey, useLyricTimeline } from '../useLyricTimeline'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
+import PointVeil from './PointVeil.vue'
 import LyricsPanel from './LyricsPanel.vue'
 
-defineProps({ immersive: Boolean })
+defineProps({ effect: { type: String, default: 'cinema' } })
 const player = usePlayer()
 const chapterMenu = ref(null)
 const panel = ref(null)
@@ -18,6 +19,7 @@ const { lyrics: lines, firstVoice, gaps, gap, active, upcoming } = timeline
 const phase = computed(() => {
   if (firstVoice.value == null) return song.value.plainLyrics ? 'text' : 'art'
   if (active.value === -1 && upcoming.value === null) return 'intro'
+  if (gap.value?.end === Infinity) return 'outro'
   return gap.value ? 'break' : 'voice'
 })
 const reading = computed(
@@ -28,11 +30,12 @@ const chapterOptions = computed(() => {
   const options = []
   if (firstVoice.value > 1) options.push({ id: 'intro', label: '前奏', at: 0, icon: Disc3 })
   options.push({ id: 'voice', label: '人声', at: firstVoice.value, icon: MicVocal })
-  if (gaps.value.length)
+  const interlude = gaps.value.find((item) => Number.isFinite(item.end))
+  if (interlude)
     options.push({
       id: 'break',
       label: '间奏',
-      at: (gap.value ?? gaps.value[0]).start,
+      at: (gap.value && Number.isFinite(gap.value.end) ? gap.value : interlude).start,
       icon: Music2,
     })
   return options
@@ -58,30 +61,11 @@ defineExpose({
 
 <template>
   <div
-    v-if="!immersive"
-    v-horizontal-swipe="{ step: player.step, enabled: () => player.queue.length > 1 }"
-    class="now-content"
-    :class="{ swipeable: player.queue.length > 1 }"
-  >
-    <div class="now-album">
-      <Transition name="sleeve-turn">
-        <img :key="song.cover" :src="song.cover" alt="" draggable="false" />
-      </Transition>
-      <div class="now-meta">
-        <h1>{{ song.title }}</h1>
-        <p>{{ song.artist }}</p>
-      </div>
-    </div>
-    <LyricsPanel v-if="lines.length" ref="panel" />
-    <div v-else-if="song.plainLyrics" class="plain-lyrics" tabindex="0">{{ song.plainLyrics }}</div>
-    <p v-else class="no-lyrics">{{ song.vocal ? '暂无歌词' : '纯音乐' }}</p>
-  </div>
-  <div
-    v-else
     class="cinema"
     :class="{ 'cinema-reading': reading, 'cinema-spinning': player.playing }"
     :data-phase="phase"
   >
+    <PointVeil v-if="effect === 'perspective'" />
     <div
       v-horizontal-swipe="{ step: player.step, enabled: () => player.queue.length > 1 }"
       class="cinema-stage"
@@ -107,6 +91,7 @@ defineExpose({
               intro: '前奏',
               voice: '人声',
               break: '间奏',
+              outro: '尾奏',
               art: song.vocal ? '暂无歌词' : '纯音乐',
               text: '歌词',
             }[phase]
@@ -134,7 +119,7 @@ defineExpose({
         </button>
       </div>
       <div v-if="lines.length || song.plainLyrics" class="cinema-words" :inert="!reading">
-        <LyricsPanel v-if="lines.length" ref="panel" immersive />
+        <LyricsPanel v-if="lines.length" ref="panel" immersive :layout="effect" />
         <div v-else class="plain-lyrics" tabindex="0" aria-label="歌词">{{ song.plainLyrics }}</div>
       </div>
     </div>

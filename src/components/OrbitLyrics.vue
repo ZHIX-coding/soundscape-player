@@ -48,8 +48,10 @@ function fontSize(line) {
     /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|\s+|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu,
   ) ?? [line.text]
   const family = getComputedStyle(surface.value).fontFamily
-  let px = Math.floor(max)
-  for (; px > 19; px -= 1) {
+  let lo = 18,
+    hi = Math.floor(max)
+  while (lo < hi) {
+    const px = Math.ceil((lo + hi) / 2)
     canvas.font = `760 ${px}px ${family}`
     let row = ''
     let rows = 1
@@ -59,9 +61,10 @@ function fontSize(line) {
         row = token.trimStart()
       } else row += token
     }
-    if (rows <= 2 && px * 1.12 * rows <= height * 0.3) break
+    if (rows <= 2 && px * 1.12 * rows <= height * 0.3) lo = px
+    else hi = px - 1
   }
-  fontSizes.set(key, px + 'px')
+  fontSizes.set(key, lo + 'px')
   return fontSizes.get(key)
 }
 

@@ -186,20 +186,62 @@
   --lyric-long: clamp(25px, 6.5cqw, 43px);
   --lyric-extended: clamp(22px, 5.7cqw, 36px);
 }
-.now-wash.background-color {
+.now-wash.background-color,
+.now-wash.background-spectrum {
   background:
     radial-gradient(
-      ellipse at 15% 29%,
-      color-mix(in srgb, var(--cover-color) 41%, #17121b),
+      ellipse at 14% 25%,
+      color-mix(in srgb, var(--cover-color) 68%, #15101d),
       transparent 67%
     ),
     radial-gradient(
-      ellipse at 83% 67%,
-      color-mix(in srgb, var(--cover-shadow, var(--cover-color)) 17%, #18141a),
-      transparent 73%
+      ellipse at 90% 81%,
+      color-mix(in srgb, var(--cover-shadow, #493249) 55%, #151322),
+      transparent 66%
     ),
-    #18141a;
+    #110f1b;
 }
+.now-wash.background-color::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(ellipse at 68% 29%, var(--poster-accent, #7c7263), transparent 47%),
+    radial-gradient(ellipse at 32% 76%, var(--cover-color), transparent 33%);
+  opacity: 0.48;
+}
+.now-wash.background-spectrum .stage-field {
+  z-index: 0;
+  opacity: 0.95;
+  mix-blend-mode: screen;
+}
+.now-wash.background-cover > img {
+  filter: saturate(0.9) brightness(0.86);
+  transform-origin: 44% 38%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :not(.reduce-motion):is(.now-playing, .view-screen) .background-color::after {
+    animation: color-drift 24s ease-in-out infinite alternate paused;
+  }
+  :not(.reduce-motion):is(.now-playing, .view-screen) .background-cover > img {
+    animation: art-pan 25s ease-in-out alternate infinite paused;
+  }
+  .stage-in-motion:not(.reduce-motion):is(.now-playing, .view-screen) .background-cover > img {
+    animation-play-state: running;
+  }
+  .stage-in-motion:not(.reduce-motion):is(.now-playing, .view-screen) .background-color::after {
+    animation-play-state: running;
+  }
+}
+@keyframes art-pan {
+  from {
+    transform: scale(1.025);
+  }
+  to {
+    transform: scale(1.14) translate(1.5%, -1.8%);
+  }
+}
+
 @media (max-width: 720px) {
   .layout-poster.has-lyrics .now-content {
     bottom: max(118px, calc(env(safe-area-inset-bottom) + 112px));

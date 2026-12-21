@@ -1,5 +1,5 @@
 export const isLyricCredit = (line) =>
-  /^(作词|作曲|编曲|制作人|监制|录音(?:师|室)?|混音(?:师|室)?|混缩|母带(?:制作|处理|工程师)?|和声(?:编写)?|吉他|贝斯|鼓|弦乐|钢琴|发行|出品(?:人)?|版权|演唱|原唱|词曲|词|曲|Lyrics by|Composed by)\s*[:：]/i.test(
+  /^(作词|作曲|编曲|制作人|监制|录音(?:师|室|工程)?|混音(?:师|室)?|混缩|母带(?:制作|处理|工程师)?|和声(?:编写)?|吉他|贝斯|鼓|弦乐|键盘|小提琴|特别支持|钢琴|发行|出品(?:人)?|版权|演唱|原唱|词曲|词|曲|Lyrics by|Composed by)\s*[:：]/i.test(
     line.text,
   )
 
@@ -37,7 +37,18 @@ export function parseLrc(raw) {
     if (!stamps.length) continue
     const content = row.replace(stamp, '').trim()
     const text = content.replace(/<\d+:[0-5]\d(?:[.:]\d{1,3})?>/g, '').trim()
-    if (!text) continue
+    if (!text) {
+      // An empty timed line releases the preceding vocal before an instrumental.
+      const previous = lyrics.at(-1)
+      const stop = seconds(...stamps[0].slice(1)) - offset
+      if (
+        previous &&
+        previous.end == null &&
+        stop > (previous.words?.at(-1)?.start ?? previous.start)
+      )
+        previous.end = stop
+      continue
+    }
     const base = seconds(...stamps[0].slice(1))
     for (const marker of stamps) {
       const at = seconds(...marker.slice(1))

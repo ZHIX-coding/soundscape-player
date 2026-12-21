@@ -1,5 +1,7 @@
 <script setup>
-import { coverPalette } from '../soundfield'
+import StageAudioBackdrop from './StageAudioBackdrop.vue'
+import { coverPalette, fallbackPalette } from '../soundfield'
+import { ref } from 'vue'
 import PosterArtwork from './PosterArtwork.vue'
 import AlbumBackdrop from './AlbumBackdrop.vue'
 defineProps({
@@ -8,10 +10,12 @@ defineProps({
   reduceMotion: Boolean,
 })
 
+const palette = ref(fallbackPalette)
 function sampleCover({ target: image }) {
   const layer = image.closest('.now-wash')
   if (!layer) return
-  const [primary, secondary, accent] = coverPalette(image)
+  palette.value = coverPalette(image)
+  const [primary, secondary, accent] = palette.value
   layer.style.setProperty('--cover-color', primary)
   layer.style.setProperty('--cover-shadow', secondary)
   layer.style.setProperty('--poster-accent', accent)
@@ -30,6 +34,7 @@ function sampleCover({ target: image }) {
           @cover-load="sampleCover"
         />
         <img v-else :src="cover" alt="" @load="sampleCover" />
+        <StageAudioBackdrop v-if="mode === 'spectrum'" :palette="palette" :reduced="reduceMotion" />
       </div>
     </Transition>
   </div>

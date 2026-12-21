@@ -315,12 +315,6 @@ body:has(.layout-cinema) .now-dock .play {
   background: #fafafa;
   color: #181818;
 }
-.display-groups .layout-choices:not(.background-choices) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.layout-preview.preview-cinema {
-  background: radial-gradient(circle at 38% 50%, #91785f 24%, transparent 25%), #2a2120;
-}
 @media (max-width: 720px) {
   .layout-cinema {
     --stage-width: calc(100vw - 36px);

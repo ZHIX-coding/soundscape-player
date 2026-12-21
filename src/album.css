@@ -88,16 +88,16 @@
 .layout-cinema.album-stage::after {
   background: linear-gradient(168deg, #10101d77, #0d0b1947 38%, #100a1461 76%, #080812ab);
 }
-.album-stage .now-header {
+.scene-cinema .now-header {
   border: 0;
 }
-.album-stage .now-tools {
+.scene-cinema .now-tools {
   gap: 4px;
 }
-.album-stage .cinema-stage {
+.scene-cinema .cinema-stage {
   max-width: 1320px;
 }
-.album-stage .cinema-art {
+.scene-cinema .cinema-art {
   left: 10%;
   transition:
     width 850ms var(--scene-ease),
@@ -106,26 +106,26 @@
     transform 850ms var(--scene-ease),
     opacity 0.5s ease;
 }
-.album-stage .cinema-sleeve {
+.scene-cinema .cinema-sleeve {
   border-radius: 4%;
 }
-.album-stage .cinema-reading .cinema-art {
+.scene-cinema .cinema-reading .cinema-art {
   left: 0;
   top: 0;
   width: 46px;
   transform: none;
 }
-.album-stage .cinema-reading .cinema-disc {
+.scene-cinema .cinema-reading .cinema-disc {
   opacity: 0;
 }
-.album-stage .cinema-reading .cinema-titles {
+.scene-cinema .cinema-reading .cinema-titles {
   left: 60px;
   top: 0;
   width: calc(100% - 60px);
   text-align: left;
   transform: none;
 }
-.album-stage .cinema-reading .cinema-titles h1 {
+.scene-cinema .cinema-reading .cinema-titles h1 {
   margin: 0 0 4px;
   font:
     650 20px/1.2 system-ui,
@@ -135,25 +135,25 @@
   text-overflow: ellipsis;
   letter-spacing: -0.02em;
 }
-.album-stage .cinema-reading .cinema-titles p {
+.scene-cinema .cinema-reading .cinema-titles p {
   font-size: 14px;
   color: #fffc;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.album-stage .cinema-words {
+.scene-cinema .cinema-words {
   inset: 48px 4% 0;
   transform: translateY(32px) scale(0.94);
 }
-.album-stage .cinema-reading .cinema-words {
+.scene-cinema .cinema-reading .cinema-words {
   transform: none;
 }
 
-.album-stage .cinema-words .plain-lyrics {
+.scene-cinema .cinema-words .plain-lyrics {
   text-align: center;
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) .lyrics {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) .lyrics {
   --lyric-size: clamp(29px, min(7.9cqw, 13cqh), 68px);
   --lyric-medium: clamp(25px, 5.1cqw, 52px);
   --lyric-long: clamp(22px, 4.3cqw, 43px);
@@ -163,7 +163,7 @@
   --lyric-far: #fff7f2;
   mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent);
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) .lyrics button {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) .lyrics button {
   text-align: center;
   justify-content: center;
   font-weight: 550;
@@ -174,103 +174,63 @@
     opacity 0.45s ease,
     filter 0.5s ease;
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button.now {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) button.now {
   font-weight: 650;
   --lyric-waiting: #ffffff88;
   text-shadow: 0 4px 28px #11081042;
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) .lyric-text {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) .lyric-text {
   transform-origin: center;
   text-wrap: balance;
   transition:
     transform 0.68s cubic-bezier(0.18, 0.86, 0.24, 1),
     color 0.38s ease;
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='1'] {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='1'] {
   opacity: 0.55;
   transition-delay: 45ms;
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-offset='-1'] {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) button[data-offset='-1'] {
   opacity: 0.32;
   filter: blur(1.35px);
   transition-delay: 0s;
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='2'] {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) button[data-distance='2'] {
   opacity: 0.28;
   transition-delay: 100ms;
   filter: blur(2px);
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button:is(:hover, :focus-visible) {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) button:is(:hover, :focus-visible) {
   filter: none;
   opacity: 1;
 }
-.album-stage .cinema-words .word-current {
+.scene-cinema .cinema-words .word-current {
   position: relative;
   top: calc(-0.105em * var(--lift, 0));
   filter: drop-shadow(0 0 calc(0.15em * var(--lift, 0)) #fff4);
 }
-.display-groups .background-choices:has(.preview-bg-album) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.preview-bg-album {
-  position: relative;
-  overflow: hidden;
-  background: #4e404b;
-}
-.preview-bg-album img {
-  filter: blur(5px);
-  transform: scale(1.4);
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.preview-bg-album::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(65deg, #171521bb, transparent 80%);
-}
-.display-panel .album-brightness-control {
-  display: grid;
-  grid-template-columns: auto minmax(80px, 1fr) 4ch;
-  gap: 14px;
-  align-items: center;
-  margin-top: 16px;
-  font-size: 13px;
-}
-.album-brightness-control input {
-  width: 100%;
-  min-height: 34px;
-}
-.album-brightness-control output {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
 @media (max-width: 720px) and (orientation: portrait) {
-  .album-stage .cinema:not(.cinema-reading) .cinema-art {
+  .scene-cinema .cinema:not(.cinema-reading) .cinema-art {
     left: calc(50% - var(--art-size) * 0.62);
   }
-  .album-stage .cinema-words {
+  .scene-cinema .cinema-words {
     inset: 56px 0 0;
   }
-  .album-stage .cinema-reading .cinema-art {
+  .scene-cinema .cinema-reading .cinema-art {
     width: 40px;
   }
-  .album-stage .cinema-reading .cinema-titles {
+  .scene-cinema .cinema-reading .cinema-titles {
     left: 52px;
   }
-  .album-stage .cinema-reading .cinema-titles h1 {
+  .scene-cinema .cinema-reading .cinema-titles h1 {
     font-size: 17px;
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .album-stage .cinema-reading :is(.cinema-art, .cinema-titles) {
+  .scene-cinema .cinema-reading :is(.cinema-art, .cinema-titles) {
     display: none;
   }
-  .album-stage .cinema-words {
+  .scene-cinema .cinema-words {
     inset: 0;
   }
 }
@@ -285,7 +245,7 @@
   }
 }
 
-:is(.layout-split, .album-stage .cinema-words)
+:is(.layout-split, .scene-cinema .cinema-words)
   .lyrics-panel:not(.is-browsing)
   .now.line-timed
   .phrase-ink {
@@ -302,7 +262,7 @@
   color: transparent;
 }
 @media (forced-colors: active) {
-  :is(.layout-split, .album-stage .cinema-words)
+  :is(.layout-split, .scene-cinema .cinema-words)
     .lyrics-panel:not(.is-browsing)
     .now.line-timed
     .phrase-ink {
@@ -310,7 +270,7 @@
   }
 }
 
-.album-stage .cinema:not(.cinema-reading) .cinema-titles h1 {
+.scene-cinema .cinema:not(.cinema-reading) .cinema-titles h1 {
   line-height: 1.12;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -318,12 +278,12 @@
   overflow: hidden;
   padding-bottom: 0.06em;
 }
-.album-stage .cinema:not(.cinema-reading) .cinema-titles p {
+.scene-cinema .cinema:not(.cinema-reading) .cinema-titles p {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.album-stage .cinema-disc:after {
+.scene-cinema .cinema-disc:after {
   content: '';
   position: absolute;
   inset: 2%;
@@ -396,7 +356,7 @@
     margin-top: 6px;
     font-size: 13px;
   }
-  .album-stage .cinema:not(.cinema-reading) .cinema-titles h1 {
+  .scene-cinema .cinema:not(.cinema-reading) .cinema-titles h1 {
     -webkit-line-clamp: 2;
   }
 }
@@ -406,14 +366,14 @@
   }
 }
 
-.album-stage
+.scene-cinema
   .cinema-words
   .lyrics-panel:not(.is-browsing)
   button[data-offset='1']:not(:hover, :focus-visible) {
   opacity: 0.51;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .album-stage:not(.reduce-motion)
+  .scene-cinema:not(.reduce-motion)
     .cinema-reading
     .cinema-words
     .lyrics-panel:not(.is-browsing)
@@ -506,18 +466,18 @@
   .album-stage.layout-cinema:not(.reduce-motion):has(.cinema-reading) .now-backdrop {
     transform: scale(1);
   }
-  .album-stage:not(.reduce-motion) .cinema-words {
+  .scene-cinema:not(.reduce-motion) .cinema-words {
     transition:
       opacity 0.52s ease,
       transform 1s var(--scene-ease),
       filter 0.75s ease;
     filter: blur(7px);
   }
-  .album-stage:not(.reduce-motion) .cinema-reading .cinema-words {
+  .scene-cinema:not(.reduce-motion) .cinema-reading .cinema-words {
     filter: none;
     transition-delay: 0.11s;
   }
-  .album-stage:not(.reduce-motion) .cinema-disc {
+  .scene-cinema:not(.reduce-motion) .cinema-disc {
     transition:
       opacity 0.36s ease,
       transform 0.82s var(--scene-ease, cubic-bezier(0.22, 0.74, 0.18, 1));
@@ -529,38 +489,38 @@
   }
 }
 
-.album-stage .cinema-stage .cinema-sleeve {
+.scene-cinema .cinema-stage .cinema-sleeve {
   box-shadow:
     0 30px 72px -18px #090610a6,
     0 3px 8px #09061044,
     inset 0 1px #fff2;
 }
-.album-stage .cinema-reading .cinema-sleeve {
+.scene-cinema .cinema-reading .cinema-sleeve {
   box-shadow: 0 6px 16px #09061042;
 }
-.album-stage .cinema-reading .cinema-titles {
+.scene-cinema .cinema-reading .cinema-titles {
   max-width: min(78%, 560px);
 }
-.album-stage .cinema-reading .cinema-titles h1 {
+.scene-cinema .cinema-reading .cinema-titles h1 {
   letter-spacing: -0.025em;
 }
-.album-stage .cinema-reading .cinema-titles p {
+.scene-cinema .cinema-reading .cinema-titles p {
   opacity: 0.78;
 }
-.album-stage.controls-quiet .cinema-reading :is(.cinema-titles, .cinema-art) {
+.scene-cinema.controls-quiet .cinema-reading :is(.cinema-titles, .cinema-art) {
   opacity: 0.52;
 }
-.album-stage.controls-quiet {
+.scene-cinema.controls-quiet {
   cursor: none;
 }
-.album-stage.controls-quiet .cinema-words .lyrics button {
+.scene-cinema.controls-quiet .cinema-words .lyrics button {
   cursor: none;
 }
-.album-stage .cinema-words .lyrics-panel:not(.is-browsing) button.now {
+.scene-cinema .cinema-words .lyrics-panel:not(.is-browsing) button.now {
   --lyric-waiting: #ffffffad;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .album-stage:not(.reduce-motion) .cinema-stage {
+  .scene-cinema:not(.reduce-motion) .cinema-stage {
     animation: scene-open 0.66s cubic-bezier(0.18, 0.78, 0.28, 1);
   }
   @keyframes scene-open {
@@ -569,12 +529,12 @@
       transform: translateY(1.2vh) scale(0.979);
     }
   }
-  .album-stage:not(.reduce-motion) .cinema:not(.cinema-reading) .cinema-sleeve::after {
+  .scene-cinema:not(.reduce-motion) .cinema:not(.cinema-reading) .cinema-sleeve::after {
     background: linear-gradient(110deg, transparent 25%, #ffffff24 48%, transparent 66%);
     background-size: 260% 100%;
     animation: sleeve-light 9s ease-in-out infinite alternate paused;
   }
-  .album-stage.stage-in-motion:not(.reduce-motion)
+  .scene-cinema.stage-in-motion:not(.reduce-motion)
     .cinema:not(.cinema-reading)
     .cinema-sleeve::after {
     animation-play-state: running;

@@ -18,17 +18,30 @@ export function useLyricClock(surface) {
     if (disposed) return
     const line = lyrics.value[active.value]
     const word = line?.words?.[wordIndex.value]
-    const element = surface.value?.querySelector('.word-current')
+    const plane =
+      surface.value?.querySelector('.art-line.now:not(.lyric-shot-leave-active)') ?? surface.value
+    const element = plane?.querySelector('.word-current')
     // Line-only LRC has no syllable boundaries. Move a soft highlight over the phrase.
-    if (line && !line.words?.length && ['cinema', 'split'].includes(appearance.lyrics)) {
-      const phrase = surface.value?.querySelector('.now .lyric-text')
+    if (
+      line &&
+      !line.words?.length &&
+      (surface.value?.classList.contains('art-surface') ||
+        ['cinema', 'split'].includes(appearance.lyrics))
+    ) {
+      if (surface.value?.closest('.scene-cut')) return
+      const phrase = plane?.querySelector('.now .lyric-text')
       if (!phrase) return
       const end = line.end ?? lyrics.value[active.value + 1]?.start ?? player.duration
       const span = Math.max(0.25, Math.min(6, end - line.start))
       const progress = motionAllowed()
         ? Math.min(1, Math.max(0, (player.mediaTime() - line.start) / span))
         : 1
-      phrase.style.setProperty('--phrase-progress', progress * 140 - 20 + '%')
+      // The perspective sweep starts on the first glyph, without a blank lead-in.
+      const perspective = plane.closest('.scene-perspective')
+      const percent = perspective
+        ? progress * 100 + Math.max(0, progress - 0.9) * 200
+        : progress * 140 - 20
+      phrase.style.setProperty('--phrase-progress', percent + '%')
       if (player.playing && progress < 1 && !document.hidden)
         paintFrame = requestAnimationFrame(paintWord)
       return
@@ -61,6 +74,7 @@ export function useLyricClock(surface) {
       () => player.seekVersion,
       () => player.id,
       () => appearance.reduceMotion,
+      lyrics,
       active,
       wordIndex,
       gap,

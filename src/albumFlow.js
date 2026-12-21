@@ -40,7 +40,8 @@ export function createFlow(canvas) {
    float west=pool(q,vec2(-.32+.13*cos(a),.25),vec2(.48,.43));
    float east=pool(q,vec2(.42,.35*sin(.7*a)),vec2(.32,.5));
    float low=pool(p,vec2(-.12+.32*sin(a*.61),-.49),vec2(.56,.28));
-   vec3 ink=vec3(.038,.036,.068)+dye*dye*.23;
+   // Preserve chroma after tone mapping, especially on low-contrast sleeves.
+   vec3 ink=vec3(.033,.033,.060)+dye*dye*.27;
    ink+=mix(base,dye,.23)*west*(.74+.14*pulse);
    ink+=mix(shade,accent,.27)*east*.62;
    ink+=accent*low*.5;
@@ -49,7 +50,9 @@ export function createFlow(canvas) {
    float rim=exp(-abs(fold)*12.)*(.52+.4*cos(5.*q.x+a));
    ink+=mix(accent,dye,.56)*rim*(.35+.12*pulse);
    ink+=mix(base,vec3(1.),.24)*exp(-abs(bend)*21.)*.21;
-   gl_FragColor=vec4(ink/(1.+ink*.68),1.);
+   vec3 film=ink/(1.+ink*.59);
+   vec3 neutral=vec3(dot(film,vec3(.2126,.7152,.0722)));
+   gl_FragColor=vec4(mix(neutral,film,1.24),1.);
  }`,
   )
   gl.linkProgram(program)

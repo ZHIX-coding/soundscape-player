@@ -6,6 +6,7 @@ import { usePlayer } from '../stores/music'
 import { time } from '../persistence'
 import InterludeCue from './InterludeCue.vue'
 import LyricWords from './LyricWords.vue'
+import ArtLyric from './ArtLyric.vue'
 import OrbitLyrics from './OrbitLyrics.vue'
 import { useLyricClock } from '../useLyricClock'
 
@@ -14,7 +15,7 @@ const appearance = useAppearance()
 const lines = ref(null)
 const { lyrics, active, wordIndex, gap, upcoming, contextOnly, paintWord, motionAllowed } =
   useLyricClock(lines)
-const props = defineProps({ immersive: Boolean })
+const props = defineProps({ immersive: Boolean, layout: { type: String, default: 'split' } })
 const cinema = computed(() => props.immersive)
 const lengths = computed(() =>
   lyrics.value.map((line) => {
@@ -26,7 +27,10 @@ const lengths = computed(() =>
   }),
 )
 const browsing = ref(false)
-const staticView = computed(() => appearance.lyrics === 'static' && !browsing.value)
+const artistic = computed(
+  () => ['perspective', 'print', 'cut'].includes(props.layout) && !browsing.value,
+)
+const staticView = computed(() => props.layout === 'static' && !browsing.value)
 const showList = computed(() => browsing.value || staticView.value)
 const resting = computed(() => !!gap.value && !cinema.value && !showList.value)
 const preview = computed(() =>
@@ -36,8 +40,8 @@ const focusIndex = computed(() => preview.value ?? active.value)
 const singing = computed(() =>
   gap.value || upcoming.value !== null || contextOnly.value ? -1 : active.value,
 )
-const orbit = computed(() => appearance.lyrics === 'poster' && !browsing.value)
-const single = computed(() => appearance.lyrics === 'single' && !browsing.value)
+const orbit = computed(() => props.layout === 'poster' && !browsing.value)
+const single = computed(() => props.layout === 'single' && !browsing.value)
 const leaving = ref(-1)
 const entering = ref(-1)
 const phraseArrival = ref(-1)
@@ -127,7 +131,10 @@ function openBrowse() {
   stopScroll()
   clearTransition()
   browsing.value = true
-  const index = gap.value?.nextIndex ?? upcoming.value ?? Math.max(0, active.value)
+  const index = Math.min(
+    lyrics.value.length - 1,
+    gap.value?.nextIndex ?? upcoming.value ?? Math.max(0, active.value),
+  )
 
   nextTick(() => {
     alignLine(false, true, index)
@@ -137,7 +144,10 @@ function resume() {
   drag = null
   dragging.value = false
   browsing.value = false
-  nextTick(() => alignLine(true, true))
+  nextTick(() => {
+    alignLine(true, true)
+    paintWord()
+  })
 }
 defineExpose({
   browsing,
@@ -173,7 +183,7 @@ function keyboardBrowse(event) {
 function alignLine(smooth = false, recenter = false, index) {
   const box = lines.value
   if (!box || orbit.value || (browsing.value && !recenter)) return
-  if (single.value) {
+  if (single.value || artistic.value) {
     stopScroll()
     box.scrollTop = 0
     return
@@ -200,7 +210,7 @@ function alignLine(smooth = false, recenter = false, index) {
   }
 
   // Let upcoming lines settle in sequence without changing measured scroll offsets.
-  if ((cinema.value || appearance.lyrics === 'cinema') && !browsing.value && target > start) {
+  if ((cinema.value || props.layout === 'cinema') && !browsing.value && target > start) {
     const shift = Math.min(cinema.value ? 20 : 12, (target - start) * 0.16)
     for (const row of box.querySelectorAll(
       '[data-offset="-1"],[data-offset="1"],[data-offset="2"]',
@@ -228,7 +238,7 @@ function alignLine(smooth = false, recenter = false, index) {
     }
   }
   scrollTarget = target
-  scrollFrequency = cinema.value ? 11 : ['depth', 'cinema'].includes(appearance.lyrics) ? 14 : 18
+  scrollFrequency = cinema.value ? 11 : ['depth', 'cinema'].includes(props.layout) ? 14 : 18
   const next = lyrics.value[active.value + 1]
   const current = lyrics.value[active.value]
   if (next && current && next.start - current.start < 2.15) scrollFrequency += 6
@@ -238,7 +248,7 @@ function alignLine(smooth = false, recenter = false, index) {
   scrollFrame = requestAnimationFrame(glide)
 }
 watch(
-  [focusIndex, () => p.seekVersion, () => appearance.lyrics, () => appearance.reduceMotion],
+  [focusIndex, () => p.seekVersion, () => props.layout, () => appearance.reduceMotion],
   ([index, seek, mode, reduced], previous) => {
     const recenter = previous?.[1] !== seek || previous?.[2] !== mode || previous?.[3] !== reduced
     const natural = !recenter && preview.value === null && index === previous[0] + 1 && p.playing
@@ -316,7 +326,7 @@ onUnmounted(() => {
       aria-label="同步歌词"
       role="region"
       tabindex="0"
-      :class="{ dragging }"
+      :class="{ dragging, 'art-surface': artistic }"
       @keydown="keyboardBrowse"
       @pointerdown="startDrag"
       @pointermove="moveDrag"
@@ -325,41 +335,52 @@ onUnmounted(() => {
       @lostpointercapture.self="stopDrag"
       @click.capture="preventDragClick"
     >
-      <button
-        v-for="(line, i) in lyrics"
-        :key="i"
-        type="button"
-        :class="{
-          now: i === singing,
+      <ArtLyric
+        v-if="artistic"
+        :line="lyrics[focusIndex]"
+        :mode="layout"
+        :index="focusIndex"
+        :word-index="wordIndex"
+        :singing="singing === focusIndex && singing >= 0"
+        :interval="(lyrics[focusIndex + 1]?.start ?? p.duration) - (lyrics[focusIndex]?.start ?? 0)"
+      />
+      <template v-else>
+        <button
+          v-for="(line, i) in lyrics"
+          :key="i"
+          type="button"
+          :class="{
+            now: i === singing,
 
-          'line-timed': !line.words?.length,
-          'lyric-preview': i === preview,
-          'lyric-context': i === focusIndex && i !== singing && i !== preview,
-          'phrase-arrival': i === phraseArrival && !line.words,
-          'line-leaving': i === leaving,
-          'line-entering': i === entering,
-          'line-intro': single && active < 0 && preview === null && i === 0,
-        }"
-        :data-offset="Math.max(-3, Math.min(3, i - Math.max(0, focusIndex)))"
-        :data-distance="Math.min(3, Math.abs(i - Math.max(0, focusIndex)))"
-        :data-length="lengths[i]"
-        :tabindex="
-          showList ||
-          (!resting &&
-            (single ? i === Math.max(0, focusIndex) : Math.abs(i - Math.max(0, focusIndex)) < 3))
-            ? undefined
-            : -1
-        "
-        :aria-hidden="(resting && !showList) || undefined"
-        :aria-current="i === singing ? 'true' : undefined"
-        :aria-label="browsing ? time(line.start) + ' ' + line.text : line.text"
-        @click="jump(line.start)"
-      >
-        <time v-if="browsing" class="lyric-time">{{ time(line.start).padStart(5, '0') }}</time>
-        <LyricWords :line="line" :word-index="wordIndex" :timed="!browsing && i === singing" />
-      </button>
+            'line-timed': !line.words?.length,
+            'lyric-preview': i === preview,
+            'lyric-context': i === focusIndex && i !== singing && i !== preview,
+            'phrase-arrival': i === phraseArrival && !line.words,
+            'line-leaving': i === leaving,
+            'line-entering': i === entering,
+            'line-intro': single && active < 0 && preview === null && i === 0,
+          }"
+          :data-offset="Math.max(-3, Math.min(3, i - Math.max(0, focusIndex)))"
+          :data-distance="Math.min(3, Math.abs(i - Math.max(0, focusIndex)))"
+          :data-length="lengths[i]"
+          :tabindex="
+            showList ||
+            (!resting &&
+              (single ? i === Math.max(0, focusIndex) : Math.abs(i - Math.max(0, focusIndex)) < 3))
+              ? undefined
+              : -1
+          "
+          :aria-hidden="(resting && !showList) || undefined"
+          :aria-current="i === singing ? 'true' : undefined"
+          :aria-label="browsing ? time(line.start) + ' ' + line.text : line.text"
+          @click="jump(line.start)"
+        >
+          <time v-if="browsing" class="lyric-time">{{ time(line.start).padStart(5, '0') }}</time>
+          <LyricWords :line="line" :word-index="wordIndex" :timed="!browsing && i === singing" />
+        </button>
+      </template>
     </div>
-    <InterludeCue v-if="!cinema" :visible="!!gap" announce />
+    <InterludeCue v-if="!cinema" :visible="!!gap" :outro="gap?.end === Infinity" announce />
     <button v-if="browsing" class="resume-lyrics" data-compact-action @click="resume">
       <LocateFixed />
       <span class="action-label">回到当前句</span>

@@ -21,6 +21,17 @@ try {
   await p.locator('.cinema[data-phase="intro"]').waitFor()
   await click('.voice-cue')
   await p.locator('.cinema-reading .lyrics .now').waitFor()
+  const camera = p.locator('.scene-perspective .art-frame')
+  await camera.waitFor()
+  assert.equal(await camera.evaluate((el) => getComputedStyle(el).animationName), 'lens-pass')
+  await p.waitForFunction(() => {
+    const word = document.querySelector('.scene-perspective .art-line.now .word-current')
+    return (
+      word &&
+      getComputedStyle(word).backgroundImage.includes('gradient') &&
+      word.style.getPropertyValue('--ink')
+    )
+  })
   await p.waitForFunction(() =>
     ['.now-header', '.now-dock'].every(
       (sel) => getComputedStyle(document.querySelector(sel)).opacity === '0',
@@ -33,7 +44,14 @@ try {
   assert.equal(await p.locator('.lyric-time').count(), await p.locator('.lyrics button').count())
   await click('.resume-lyrics')
   await click('[aria-label="退出全屏"]')
-  await p.locator('.layout-split').waitFor()
+  await p.locator('.scene-perspective .background-refraction').waitFor()
+  await display.click()
+  const settings = p.locator('.display-panel')
+  assert.equal(await settings.locator('.view-grid button').count(), 14)
+  await settings.getByRole('button', { name: '双栏' }).click()
+  await settings.getByRole('button', { name: '柔焦' }).click()
+  await settings.getByRole('button', { name: '关闭' }).click()
+  await p.locator('.layout-split.album-stage').waitFor()
   await click('.now-dock .play')
   const position = () => p.locator('.now-dock input[type="range"]').first().inputValue()
   await p.locator('.now-dock .play[aria-label="播放"]').waitFor()

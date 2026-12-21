@@ -250,8 +250,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cover-room *,
-  .layout-preview * {
+  .cover-room * {
     transition-duration: 0s !important;
   }
 }

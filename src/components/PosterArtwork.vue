@@ -1,95 +1,113 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-
-const props = defineProps({
-  cover: { type: String, required: true },
-  reduceMotion: Boolean,
-})
+import { glassRenderer } from '../glass'
+import { usePlayer } from '../stores/music'
+const props = defineProps({ cover: { type: String, required: true }, reduceMotion: Boolean })
 const emit = defineEmits(['cover-load'])
-const root = ref(null)
-const artwork = ref(null)
-const canvas = ref(null)
-const rendered = ref(false)
+const player = usePlayer()
+const root = ref(null),
+  artwork = ref(null),
+  canvas = ref(null),
+  fallback = ref(null)
+const ready = ref(false),
+  accelerated = ref(false)
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-let resize
-let frame
-
-function loaded(event) {
-  emit('cover-load', event)
-  refresh()
-}
-
+let renderer,
+  observer,
+  frame,
+  previous = 0
 function refresh() {
   cancelAnimationFrame(frame)
-  frame = requestAnimationFrame(draw)
+  if (!root.value || !artwork.value?.naturalWidth || document.hidden) return
+  const { clientWidth: w, clientHeight: h } = root.value
+  if (!w || !h) return
+  accelerated.value = !!renderer
+  renderer?.resize(w, h)
+  if (!renderer) drawFallback(w, h)
+  tick(performance.now(), true)
+  ready.value = true
 }
-
-function draw() {
-  const img = artwork.value
-  const target = canvas.value
-  if (!img?.naturalWidth || !target || props.reduceMotion || motion.matches) {
-    rendered.value = false
-    return
+function tick(now, force = false) {
+  const still = props.reduceMotion || motion.matches
+  if (force || now - previous >= 32) {
+    renderer?.draw(still ? 0 : player.mediaTime())
+    previous = now
   }
-  const box = root.value
-  const ctx = target.getContext('2d', { alpha: false })
-  if (!ctx || !box.clientWidth || !box.clientHeight) return
-  const px = Math.min(1, 1152 / box.clientWidth, 820 / box.clientHeight)
-  const width = Math.round(box.clientWidth * px)
-  const height = Math.round(box.clientHeight * px)
-  target.width = width
-  target.height = height
-  const zoom = Math.max(width / img.naturalWidth, height / img.naturalHeight)
-  const cropWidth = width / zoom
-  const cropHeight = height / zoom
-  const left = (img.naturalWidth - cropWidth) * 0.48
-  const top = (img.naturalHeight - cropHeight) * 0.43
-  const bands = Math.max(1, Math.min(160, Math.ceil(width / 5)))
-  const narrow = box.clientWidth < 620
-  for (let i = 0; i < bands; i++) {
-    const u = i / bands
-    const edge = Math.max(0, Math.abs(u - 0.5) - 0.1) / 0.4
-    const refract = edge ** 1.55 * (narrow ? 0.55 : 1)
-    const dy = (Math.sin(i * 0.45) * 0.038 + Math.sin(i * 1.37) * 0.021) * height * refract
-    const dx = Math.sin(i * 1.51) * cropWidth * refract * 0.016
-    const a = Math.round(u * width)
-    const b = Math.round(((i + 1) * width) / bands)
-    const sw = cropWidth / bands
-    const sx = Math.max(0, Math.min(img.naturalWidth - sw, left + u * cropWidth + dx))
-    ctx.drawImage(img, sx, top, sw, cropHeight, a, dy - 6, b - a, height + 12)
-    if (dy > 6) ctx.drawImage(img, sx, top, sw, 1, a, 0, b - a, dy - 5)
-    if (dy < -6)
-      ctx.drawImage(img, sx, top + cropHeight - 1, sw, 1, a, height + dy + 5, b - a, -dy - 5)
-  }
-  rendered.value = true
+  if (renderer && player.playing && !still && !document.hidden)
+    frame = requestAnimationFrame((t) => tick(t))
 }
-
-watch(
-  () => props.cover,
-  () => {
-    rendered.value = false
-  },
-)
-watch(() => props.reduceMotion, refresh)
-onMounted(() => {
-  resize = new ResizeObserver(refresh)
-  resize.observe(root.value)
-  motion.addEventListener('change', refresh)
+function loaded(event) {
+  emit('cover-load', event)
+  renderer?.dispose()
+  renderer = glassRenderer(canvas.value, artwork.value)
   refresh()
+}
+// Cross-origin images can still be drawn in 2D without reading their pixels.
+function drawFallback(w, h) {
+  const img = artwork.value,
+    dest = fallback.value
+  dest.width = w
+  dest.height = h
+  const ctx = dest.getContext('2d')
+  if (!ctx) return
+  const scale = 1.18 * Math.max(w / img.naturalWidth, h / img.naturalHeight)
+  const bands = Math.max(32, Math.min(88, Math.round(52 * Math.sqrt(w / h))))
+  const ridge = w / bands
+  const shine = ctx.createLinearGradient(0, 0, ridge, 0)
+  shine.addColorStop(0, '#0407154d')
+  shine.addColorStop(0.17, '#fff3')
+  shine.addColorStop(0.64, '#ffffff00')
+  shine.addColorStop(1, '#13142129')
+  for (let i = 0; i < bands; i++) {
+    ctx.save()
+    ctx.translate(i * ridge, 0)
+    for (let j = 0; j < 6; j++) {
+      const x = (j * ridge) / 6
+      const sx =
+        img.naturalWidth / 2 + (i * ridge + x - w / 2 + Math.sin(j * 0.6) * ridge * 0.65) / scale
+      const sy =
+        img.naturalHeight / 2 +
+        (-h / 2 + h * (0.038 * Math.sin(i * 0.55) + 0.016 * Math.cos(i * 1.7 + j * 0.42))) / scale
+      ctx.drawImage(img, sx, sy, ridge / 5 / scale, h / scale, x, 0, ridge / 6 + 1, h)
+    }
+    ctx.fillStyle = shine
+    ctx.fillRect(0, 0, ridge, h)
+    ctx.restore()
+  }
+}
+function lost(e) {
+  e.preventDefault()
+  renderer = null
+  refresh()
+}
+function restored() {
+  renderer = glassRenderer(canvas.value, artwork.value)
+  refresh()
+}
+watch([() => props.reduceMotion, () => player.playing, () => player.seekVersion], refresh)
+onMounted(() => {
+  observer = new ResizeObserver(refresh)
+  observer.observe(root.value)
+  motion.addEventListener('change', refresh)
+  document.addEventListener('visibilitychange', refresh)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
-  resize?.disconnect()
+  observer?.disconnect()
+  renderer?.dispose()
   motion.removeEventListener('change', refresh)
+  document.removeEventListener('visibilitychange', refresh)
 })
 </script>
-
 <template>
   <div ref="root" class="orbit-art" aria-hidden="true">
-    <img :key="cover" ref="artwork" :src="cover" alt="" @load="loaded" />
-    <canvas ref="canvas" :class="{ refracted: rendered }" />
-    <i class="orbit-grain orbit-grain-top"></i>
-    <i class="orbit-grain orbit-grain-bottom"></i>
-    <i class="orbit-arc"></i>
+    <img ref="artwork" :src="cover" alt="" @load="loaded" />
+    <canvas ref="fallback" :class="{ refracted: ready && !accelerated }" />
+    <canvas
+      ref="canvas"
+      :class="{ refracted: ready && accelerated }"
+      @webglcontextlost="lost"
+      @webglcontextrestored="restored"
+    />
   </div>
 </template>

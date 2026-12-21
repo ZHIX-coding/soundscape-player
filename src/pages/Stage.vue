@@ -11,8 +11,6 @@ import {
 } from 'lucide-vue-next'
 import FavoriteButton from '../components/FavoriteButton.vue'
 import TrackActions from '../components/TrackActions.vue'
-import StageAudioBackdrop from '../components/StageAudioBackdrop.vue'
-import { coverPalette, fallbackPalette } from '../soundfield'
 import PlaybackBackdrop from '../components/PlaybackBackdrop.vue'
 import CinemaStage from '../components/CinemaStage.vue'
 import LyricsPanel from '../components/LyricsPanel.vue'
@@ -23,8 +21,6 @@ import { browseOrigin, queueFromPlayer } from '../browseOrigin'
 import { usePlayer } from '../stores/music'
 
 const p = usePlayer()
-const sleeve = ref(null)
-const palette = ref(fallbackPalette)
 const route = useRoute()
 const router = useRouter()
 const backTo = computed(() =>
@@ -35,6 +31,10 @@ const actionSong = ref(null)
 const settingsOpen = ref(false)
 const lyricPanel = ref(null)
 const immersive = ref(false)
+const layout = computed(() => appearance.lyrics)
+const backdrop = computed(() => appearance.background)
+const artMode = computed(() => ['perspective', 'print', 'cut'].includes(layout.value))
+const cinematic = computed(() => artMode.value || layout.value === 'cinema')
 const quiet = ref(false)
 const canSwipe = () => p.queue.length > 1
 let hideTimer
@@ -100,7 +100,7 @@ function wakeControls() {
     !immersive.value ||
     !p.playing ||
     settingsOpen.value ||
-    (appearance.lyrics !== 'cinema' && !matchMedia('(hover: hover) and (pointer: fine)').matches)
+    (!cinematic.value && !matchMedia('(hover: hover) and (pointer: fine)').matches)
   )
     return
   hideTimer = setTimeout(
@@ -111,7 +111,7 @@ function wakeControls() {
           'dialog[open], .now-header details[open], .now-header :focus-visible, .now-dock :focus-visible',
         )
     },
-    appearance.lyrics === 'cinema' ? 4200 : 2500,
+    cinematic.value ? 4200 : 2500,
   )
 }
 watch([immersive, () => p.playing, settingsOpen, () => lyricPanel.value?.browsing], wakeControls)
@@ -178,11 +178,12 @@ onUnmounted(() => {
     aria-label="正在播放"
     :class="{
       'controls-quiet': quiet && immersive,
-      ['layout-' + (appearance.lyrics === 'cinema' && !immersive ? 'split' : appearance.lyrics)]:
-        true,
-      'artwork-background': appearance.background !== 'color',
-      'photo-background': appearance.background === 'cover',
-      'album-stage': appearance.background === 'album',
+      ['layout-' + (cinematic ? 'cinema' : layout)]: true,
+      ['scene-' + layout]: cinematic,
+      'stage-art': artMode,
+      'artwork-background': backdrop !== 'color',
+      'photo-background': backdrop === 'cover',
+      'album-stage': backdrop === 'album',
       'stage-in-motion': p.playing,
       'reduce-motion': appearance.reduceMotion,
       'has-lyrics': p.song.lyrics.length || p.song.plainLyrics,
@@ -194,16 +195,9 @@ onUnmounted(() => {
     @touchend.passive="endLyricTouch"
     @touchcancel.passive="endLyricTouch"
   >
-    <StageAudioBackdrop
-      v-if="appearance.background === 'spectrum'"
-      :palette="palette"
-      :cover="sleeve"
-      :reduced="appearance.reduceMotion"
-    />
     <PlaybackBackdrop
-      v-else
       :cover="p.song.cover"
-      :mode="appearance.background"
+      :mode="backdrop"
       :reduce-motion="appearance.reduceMotion"
     />
     <header class="now-header">
@@ -214,7 +208,8 @@ onUnmounted(() => {
         <FavoriteButton class="now-tool" current :song="p.song" />
         <button
           class="now-tool"
-          aria-label="更多操作" data-hint
+          aria-label="更多操作"
+          data-hint
           aria-haspopup="dialog"
           @click="actionSong = p.song"
         >
@@ -224,19 +219,18 @@ onUnmounted(() => {
           <SlidersHorizontal />
           <span>显示</span>
         </button>
-        <button class="now-tool hint-tool" :aria-label="immersive ? '退出全屏' : '全屏'" @click="switchScreen">
+        <button
+          class="now-tool hint-tool"
+          :aria-label="immersive ? '退出全屏' : '全屏'"
+          @click="switchScreen"
+        >
           <Minimize2 v-if="immersive" />
           <Maximize2 v-else />
           <span>{{ immersive ? '退出全屏' : '全屏' }}</span>
         </button>
       </div>
     </header>
-    <CinemaStage
-      v-if="appearance.lyrics === 'cinema'"
-      :key="p.id"
-      ref="lyricPanel"
-      :immersive="immersive"
-    />
+    <CinemaStage v-if="cinematic" :key="p.id" ref="lyricPanel" :effect="layout" />
     <div
       v-else
       v-horizontal-swipe="{ step: p.step, enabled: canSwipe }"
@@ -244,19 +238,13 @@ onUnmounted(() => {
       :class="{ swipeable: canSwipe() }"
     >
       <div class="now-album">
-        <img
-          ref="sleeve"
-          :src="p.song.cover"
-          alt=""
-          @load="palette = coverPalette($event.target)"
-          @error="palette = fallbackPalette"
-        />
+        <img :src="p.song.cover" alt="" />
         <div class="now-meta">
           <h1>{{ p.song.title }}</h1>
           <p>{{ p.song.artist }}</p>
         </div>
       </div>
-      <LyricsPanel v-if="p.song.lyrics.length" :key="p.id" ref="lyricPanel" />
+      <LyricsPanel v-if="p.song.lyrics.length" :key="p.id" ref="lyricPanel" :layout="layout" />
       <div
         v-else-if="p.song.plainLyrics"
         class="plain-lyrics"

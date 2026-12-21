@@ -1,136 +1,101 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { usePlayer } from '../stores/music'
-
-const props = defineProps({
-  palette: { type: Array, required: true },
-  cover: { type: Object, default: null },
-  reduced: Boolean,
-})
+const props = defineProps({ palette: { type: Array, required: true }, reduced: Boolean })
 const player = usePlayer()
 const canvas = ref(null)
-const bars = Array.from({ length: 42 }, () => ({ height: 0, velocity: 0 }))
-let ctx, observer, frame, spectrum, width, height
-let previous = 0,
-  average = 0,
-  lastBass = 0,
-  lastBeat = 0
-let rings = []
-
-function schedule() {
-  if (!frame && ctx) frame = requestAnimationFrame(draw)
-}
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+let ctx,
+  observer,
+  frame,
+  reader,
+  width,
+  height,
+  last = 0,
+  bass = 0,
+  mid = 0,
+  treble = 0
 function resize() {
   const el = canvas.value
   width = el.clientWidth
   height = el.clientHeight
-  const scale = Math.max(width <= 720 ? 2 : 1, window.devicePixelRatio || 1)
-  rings = []
-  el.width = Math.round(width * scale)
-  el.height = Math.round(height * scale)
-  ctx.setTransform(scale, 0, 0, scale, 0, 0)
-  schedule()
+  const ratio = Math.min(devicePixelRatio, 2, 1920 / Math.max(1, width))
+  el.width = Math.round(width * ratio)
+  el.height = Math.round(height * ratio)
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+  refresh()
 }
-
-function draw(now) {
-  frame = null
-  const dt = Math.min(0.04, (now - previous) / 1000)
-  previous = now
-  const data = spectrum?.read()
-  const bass = data?.bass ?? 0
-  const threshold = Math.max(0.46, average + 0.065)
-  if (average && lastBass <= threshold && bass > threshold && now - lastBeat > 580 && props.cover) {
-    const rect = props.cover.getBoundingClientRect()
-    rings.push({
-      x: rect.x + rect.width / 2,
-      y: rect.y + rect.height / 2,
-      radius: rect.width / 2,
-      start: now,
-    })
-    lastBeat = now
-  }
-  lastBass = bass
-  average = average ? average + (bass - average) * (1 - Math.exp(-dt * 3)) : bass
+// Each contour shares an envelope. Low frequencies move the crest, upper bands ripple its edge.
+function draw(t) {
   ctx.clearRect(0, 0, width, height)
-  ctx.strokeStyle = props.palette[0]
-  ctx.lineWidth = 1.25
-  rings = rings.filter((r) => now - r.start < 2100)
-  for (const ring of rings) {
-    const t = (now - ring.start) / 2100
-    ctx.globalAlpha = 0.46 * (1 - t) ** 1.8
+  const ink = ctx.createLinearGradient(0, 0, width, 0)
+  ink.addColorStop(0, props.palette[0])
+  ink.addColorStop(0.34, '#f9ede1')
+  ink.addColorStop(0.62, props.palette[2])
+  ink.addColorStop(0.87, '#c6eef9')
+  ink.addColorStop(1, props.palette[1])
+  ctx.strokeStyle = ink
+  const samples = Math.max(64, Math.ceil(width / 9))
+  for (let layer = 0; layer < 24; layer++) {
+    const v = layer / 23
     ctx.beginPath()
-    ctx.arc(ring.x, ring.y, ring.radius * (0.95 + 1.9 * t), 0, Math.PI * 2)
+    ctx.lineWidth = layer === 0 ? 2.1 : 1.12
+    ctx.globalAlpha = (1 - v * 0.76) * (0.82 + treble * 0.5)
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples
+      const phase = u * 6.28 + t * 0.48
+      const wave =
+        Math.sin(phase + v * 2.4) * (0.11 + 0.105 * bass) +
+        Math.sin(u * 12 - t * 0.31 + v) * (0.04 + mid * 0.08)
+      const detail = Math.cos(phase * 4.6 + v * 2 - t) * treble * 0.06
+      ctx.lineTo(u * width, height * (0.61 + wave + detail + v * 0.19))
+    }
     ctx.stroke()
   }
-
-  const mobile = width <= 767
-  const step = Math.max(0, Math.min(14, (width * 0.92) / (bars.length * 2)))
-  const size = Math.min(3.5, step * 0.32)
-  const center = width / 2
-  const span = step * bars.length
-  const gradient = ctx.createLinearGradient(center - span, 0, center + span, 0)
-  gradient.addColorStop(0, props.palette[1])
-  gradient.addColorStop(0.5, props.palette[0])
-  gradient.addColorStop(1, props.palette[2])
-  ctx.fillStyle = gradient
-  const y = mobile ? height * 0.62 : height * 0.56
-  let moving = false
-  bars.forEach((bar, i) => {
-    const x = (i + 0.5) * step
-    const envelope = Math.cos(((i / bars.length) * Math.PI) / 2) ** 1.05
-    const index = Math.round(2 + i + 320 * (i / bars.length) ** 2.4)
-    const level = data ? data.bins[index] / 255 : 0
-    const target = level ** 1.45 * envelope * Math.min(height * 0.44, mobile ? 140 : 340)
-    const speed = target > bar.height ? 34 : 9
-    const delta = bar.height - target
-    const impulse = bar.velocity + speed * delta
-    const decay = Math.exp(-speed * dt)
-    bar.height = Math.max(0, target + (delta + impulse * dt) * decay)
-    bar.velocity = (bar.velocity - speed * impulse * dt) * decay
-    if (bar.height > 0.1) moving = true
-    const h = size + bar.height
-    ctx.globalAlpha = 0.28 + 0.3 * level
-    ctx.beginPath()
-    for (const sign of [-1, 1]) {
-      ctx.roundRect(center + sign * x - size / 2, y - h / 2, size, h, size / 2)
-    }
-    ctx.fill()
-  })
-  if (spectrum || moving || rings.length) schedule()
 }
-
-watch(
-  [() => player.id, () => player.playing, () => props.reduced],
-  (_, old, cleanup) => {
-    spectrum = null
-    rings = []
-    average = 0
-    if (props.reduced) bars.forEach((bar) => (bar.height = bar.velocity = 0))
-    else if (player.playing) {
-      spectrum = player.openSpectrum()
-      cleanup(() => spectrum?.dispose())
-    }
-    schedule()
-  },
-  { immediate: true, flush: 'post' },
-)
-watch(() => props.palette, schedule)
+function tick(now) {
+  if (now - last >= 32) {
+    const signal = reader?.read()
+    bass += ((signal?.bass || 0) - bass) * 0.18
+    mid += ((signal?.mid || 0) - mid) * 0.23
+    treble += ((signal?.treble || 0) - treble) * 0.29
+    draw(player.mediaTime())
+    last = now
+  }
+  frame = requestAnimationFrame(tick)
+}
+function refresh() {
+  cancelAnimationFrame(frame)
+  if (!ctx || !width || !height || document.hidden) return
+  const still = props.reduced || motion.matches
+  draw(still ? 0 : player.mediaTime())
+  if (!still && player.playing) frame = requestAnimationFrame(tick)
+}
+function connect() {
+  reader?.dispose()
+  reader = null
+  if (player.playing && !document.hidden && !props.reduced && !motion.matches)
+    reader = player.openSpectrum()
+  if (motion.matches || props.reduced) bass = mid = treble = 0
+  refresh()
+}
+watch([() => player.playing, () => player.id, () => props.reduced], connect)
+watch([() => props.palette, () => player.seekVersion], refresh)
 onMounted(() => {
   ctx = canvas.value.getContext('2d')
-  if (!ctx?.roundRect) {
-    ctx = null
-    return
-  }
+  if (!ctx) return
   observer = new ResizeObserver(resize)
   observer.observe(canvas.value)
-  resize()
+  motion.addEventListener('change', connect)
+  document.addEventListener('visibilitychange', connect)
+  connect()
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
   cancelAnimationFrame(frame)
+  reader?.dispose()
+  motion.removeEventListener('change', connect)
+  document.removeEventListener('visibilitychange', connect)
 })
 </script>
-
-<template>
-  <canvas ref="canvas" aria-hidden="true" class="stage-field" />
-</template>
+<template><canvas ref="canvas" class="stage-field" aria-hidden="true" /></template>
