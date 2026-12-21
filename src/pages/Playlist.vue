@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, Pencil, Play, Plus, Trash2 } from 'lucide-vue-next'
+import { ChevronLeft, Download, Pencil, Play, Plus, Trash2 } from 'lucide-vue-next'
 import { songs } from '../data/songs'
+import { exportPlaylistZip, formatBytes, triggerBlobDownload } from '../data/bundle'
 import { useMusic, usePlayer } from '../stores/music'
 import Modal from '../components/Modal.vue'
 import PlaylistForm from '../components/PlaylistForm.vue'
@@ -13,6 +14,25 @@ const router = useRouter()
 const music = useMusic()
 const player = usePlayer()
 const panel = ref('')
+const exportingZip = ref(false)
+
+async function downloadPlaylist() {
+  if (exportingZip.value || !tracks.value.length) return
+  exportingZip.value = true
+  const label = favorite.value ? '我喜欢的音乐' : list.value.name
+  try {
+    const { blob, fileName, trackCount } = await exportPlaylistZip({
+      name: label,
+      tracks: tracks.value,
+    })
+    triggerBlobDownload(blob, fileName)
+    music.notify(`已打包下载「${label}」（${trackCount} 首 · ${formatBytes(blob.size)}）`)
+  } catch (e) {
+    music.notify(e.message || '打包下载失败，请重试')
+  } finally {
+    exportingZip.value = false
+  }
+}
 const pickerQuery = ref('')
 const favorite = computed(() => route.params.id === 'favorites')
 const list = computed(() => music.lists.find((item) => item.id === route.params.id))
@@ -60,7 +80,8 @@ function destroy() {
     <template #actions>
       <button
         v-if="tracks.length"
-        data-compact-action class="pill"
+        data-compact-action
+        class="pill"
         aria-label="播放全部"
         @click="
           player.select(
@@ -72,24 +93,30 @@ function destroy() {
         <Play />
         <span class="action-label">播放全部</span>
       </button>
-      <button v-if="list" data-compact-action class="pill" aria-label="添加歌曲" @click="panel = 'add'">
+      <button
+        v-if="list"
+        data-compact-action
+        class="pill"
+        aria-label="添加歌曲"
+        @click="panel = 'add'"
+      >
         <Plus />
         <span class="action-label">添加歌曲</span>
       </button>
       <button
-        v-if="list"
+        v-if="tracks.length"
         class="icon"
-        aria-label="编辑歌单" data-hint
-        @click="panel = 'edit'"
+        :disabled="exportingZip"
+        :aria-label="exportingZip ? '正在打包…' : '打包下载歌曲 (.zip)'"
+        data-hint
+        @click="downloadPlaylist"
       >
+        <Download />
+      </button>
+      <button v-if="list" class="icon" aria-label="编辑歌单" data-hint @click="panel = 'edit'">
         <Pencil />
       </button>
-      <button
-        v-if="list"
-        class="icon"
-        aria-label="删除歌单" data-hint
-        @click="panel = 'delete'"
-      >
+      <button v-if="list" class="icon" aria-label="删除歌单" data-hint @click="panel = 'delete'">
         <Trash2 />
       </button>
     </template>

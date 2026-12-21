@@ -17,6 +17,14 @@ function safeFilePart(text, fallback = 'track') {
   return (cleaned || fallback).slice(0, 80)
 }
 
+function pathnameOf(urlLike = '') {
+  try {
+    return new URL(urlLike, window.location.href).pathname
+  } catch {
+    return String(urlLike)
+  }
+}
+
 function guessAudioExt(fileName = '', mime = '') {
   const match = String(fileName).match(/\.(mp3|flac|m4a|wav|ogg|aac|opus)$/i)
   if (match) return '.' + match[1].toLowerCase()
@@ -27,7 +35,12 @@ function guessAudioExt(fileName = '', mime = '') {
   return '.mp3'
 }
 
-function guessImageExt(mime = '') {
+function guessImageExt(mime = '', fileName = '') {
+  const match = String(fileName).match(/\.(png|jpe?g|webp)$/i)
+  if (match) {
+    const ext = match[1].toLowerCase()
+    return '.' + (ext === 'jpeg' ? 'jpg' : ext)
+  }
   if (mime.includes('png')) return '.png'
   if (mime.includes('webp')) return '.webp'
   return '.jpg'
@@ -52,8 +65,166 @@ export function formatBytes(bytes) {
   return (n / (1024 * 1024)).toFixed(1) + ' MB'
 }
 
+async function fetchBlobSafe(url) {
+  if (!url) return null
+  try {
+    const response = await fetch(url)
+    if (!response.ok) return null
+    return await response.blob()
+  } catch {
+    return null
+  }
+}
+
+function pushTrackToZip({
+  index,
+  id,
+  source,
+  title,
+  english,
+  artist,
+  album,
+  genre,
+  vocal,
+  duration,
+  importedAt,
+  fileName,
+  audioBlob,
+  coverBlob,
+  lyrics,
+  plainLyrics,
+  usedBases,
+  zipEntries,
+  manifestTracks,
+  folder = 'tracks',
+}) {
+  const digits = Math.max(2, String(index).length)
+  const indexPrefix = String(index).padStart(digits, '0')
+  const rawBase = `${indexPrefix} - ${safeFilePart(artist, '未知艺术家')} - ${safeFilePart(title, '未命名')}`
+  let base = rawBase
+  let suffix = 2
+  while (usedBases.has(base.toLowerCase())) {
+    base = `${rawBase} (${suffix++})`
+  }
+  usedBases.add(base.toLowerCase())
+
+  const audioExt = guessAudioExt(fileName, audioBlob.type || '')
+  const prefix = folder ? folder + '/' : ''
+  const audioPath = `${prefix}${base}${audioExt}`
+  zipEntries.push({ path: audioPath, data: audioBlob })
+
+  let coverPath = ''
+  let coverMime = ''
+  if (coverBlob instanceof Blob && coverBlob.size > 0) {
+    coverMime = coverBlob.type || 'image/jpeg'
+    coverPath = `${prefix}${base}${guessImageExt(coverMime)}`
+    zipEntries.push({ path: coverPath, data: coverBlob })
+  }
+
+  let lrcPath = ''
+  const lrcText = formatLrc(lyrics)
+  if (lrcText) {
+    lrcPath = `${prefix}${base}.lrc`
+    zipEntries.push({ path: lrcPath, data: lrcText })
+  } else if (plainLyrics) {
+    lrcPath = `${prefix}${base}.txt`
+    zipEntries.push({ path: lrcPath, data: plainLyrics })
+  }
+
+  if (manifestTracks) {
+    manifestTracks.push({
+      id,
+      source,
+      importedAt,
+      fileName: fileName || `${safeFilePart(title)}${audioExt}`,
+      title,
+      english: english || title,
+      artist: artist || '未知艺术家',
+      album: album || '',
+      genre: genre || '本地音乐',
+      vocal: vocal !== false,
+      duration,
+      audioPath,
+      audioMime: audioBlob.type || mimeFromExt(audioPath),
+      coverPath,
+      coverMime,
+      lrcPath,
+      lyrics: lyrics || [],
+      plainLyrics: plainLyrics || '',
+    })
+  }
+}
+
+export async function exportPlaylistZip({ name, tracks, onProgress }) {
+  if (!Array.isArray(tracks) || !tracks.length) {
+    throw new Error('当前歌单为空，没有可打包导出的歌曲')
+  }
+  const { localTracks, remoteEdits } = await readLocalExportData()
+  const localById = new Map(localTracks.map((r) => [r.id, r]))
+  const editById = new Map(remoteEdits.map((r) => [r.id, r]))
+
+  const zipEntries = []
+  const usedBases = new Set()
+  const totalSteps = tracks.length * 2
+  let step = 0
+
+  for (let i = 0; i < tracks.length; i++) {
+    const song = tracks[i]
+    const localRec = localById.get(song.id)
+    let audioBlob
+    let coverBlob
+    let fileName
+    if (localRec) {
+      audioBlob = localRec.file
+      coverBlob = localRec.image
+      fileName = localRec.fileName
+    } else {
+      audioBlob = await fetchBlobSafe(song.audio)
+      if (!audioBlob) throw new Error(`无法读取曲目「${song.title}」的音频文件`)
+      const edit = editById.get(song.id)
+      coverBlob = edit?.image || (await fetchBlobSafe(song.cover))
+      fileName = pathnameOf(song.audio).split('/').pop() || `${song.title}.mp3`
+    }
+    step++
+    onProgress?.(step, totalSteps)
+
+    pushTrackToZip({
+      index: i + 1,
+      id: song.id,
+      source: localRec ? 'local' : 'catalog',
+      title: song.title,
+      english: song.english,
+      artist: song.artist,
+      album: song.album,
+      genre: song.genre,
+      vocal: song.vocal,
+      duration: song.duration,
+      importedAt: song.importedAt,
+      fileName,
+      audioBlob,
+      coverBlob,
+      lyrics: song.lyrics,
+      plainLyrics: song.plainLyrics,
+      usedBases,
+      zipEntries,
+      manifestTracks: null,
+      folder: safeFilePart(name, '歌单导出'),
+    })
+  }
+
+  const blob = await createZipBlob(zipEntries, (done, total) => {
+    onProgress?.(tracks.length + Math.round((done / total) * tracks.length), totalSteps)
+  })
+  return {
+    blob,
+    fileName: `${safeFilePart(name, 'soundscape-playlist')}.zip`,
+    trackCount: tracks.length,
+  }
+}
+
 export async function buildMigrationZip({
   includeTracks = true,
+  catalogTrackIds = [],
   includeCollection = true,
   includeStats = true,
   music,
@@ -61,72 +232,88 @@ export async function buildMigrationZip({
   onProgress,
 }) {
   const { localTracks, remoteEdits } = await readLocalExportData()
-  if (!includeTracks && !includeCollection && !includeStats) {
+  const editById = new Map(remoteEdits.map((r) => [r.id, r]))
+  const byId = new Map(songs.map((s) => [s.id, s]))
+
+  const selectedCatalogSongs = [...new Set(catalogTrackIds)]
+    .filter((id) => !String(id).startsWith('local-'))
+    .map((id) => byId.get(id))
+    .filter(Boolean)
+
+  const hasLocalToPack = includeTracks && localTracks.length > 0
+  const hasCatalogToPack = selectedCatalogSongs.length > 0
+
+  if (!hasLocalToPack && !hasCatalogToPack && !includeCollection && !includeStats) {
     throw new Error('请至少勾选一项要导出的内容')
   }
 
   const zipEntries = []
   const manifestTracks = []
   const usedBases = new Set()
+  let trackIndex = 1
 
-  if (includeTracks) {
-    for (let i = 0; i < localTracks.length; i++) {
-      const rec = localTracks[i]
-      const indexPrefix = String(i + 1).padStart(2, '0')
-      const rawBase = `${indexPrefix} - ${safeFilePart(rec.artist, '未知艺术家')} - ${safeFilePart(rec.title, '未命名')}`
-      let base = rawBase
-      let suffix = 2
-      while (usedBases.has(base.toLowerCase())) {
-        base = `${rawBase} (${suffix++})`
-      }
-      usedBases.add(base.toLowerCase())
-
-      const audioExt = guessAudioExt(rec.fileName, rec.file?.type || '')
-      const audioPath = `tracks/${base}${audioExt}`
-      zipEntries.push({ path: audioPath, data: rec.file })
-
-      let coverPath = ''
-      let coverMime = ''
-      if (rec.image instanceof Blob && rec.image.size > 0) {
-        coverMime = rec.image.type || 'image/jpeg'
-        coverPath = `tracks/${base}${guessImageExt(coverMime)}`
-        zipEntries.push({ path: coverPath, data: rec.image })
-      }
-
-      let lrcPath = ''
-      const lrcText = formatLrc(rec.lyrics)
-      if (lrcText) {
-        lrcPath = `tracks/${base}.lrc`
-        zipEntries.push({ path: lrcPath, data: lrcText })
-      } else if (rec.plainLyrics) {
-        lrcPath = `tracks/${base}.txt`
-        zipEntries.push({ path: lrcPath, data: rec.plainLyrics })
-      }
-
-      manifestTracks.push({
+  if (hasLocalToPack) {
+    for (const rec of localTracks) {
+      pushTrackToZip({
+        index: trackIndex++,
         id: rec.id,
-        importedAt: rec.importedAt,
-        fileName: rec.fileName || `${rec.title}${audioExt}`,
+        source: 'local',
         title: rec.title,
         english: rec.english,
         artist: rec.artist,
-        album: rec.album || '',
-        genre: rec.genre || '本地音乐',
-        vocal: rec.vocal !== false,
+        album: rec.album,
+        genre: rec.genre,
+        vocal: rec.vocal,
         duration: rec.duration,
-        audioPath,
-        audioMime: rec.file?.type || mimeFromExt(audioPath),
-        coverPath,
-        coverMime,
-        lrcPath,
-        lyrics: rec.lyrics || [],
-        plainLyrics: rec.plainLyrics || '',
+        importedAt: rec.importedAt,
+        fileName: rec.fileName,
+        audioBlob: rec.file,
+        coverBlob: rec.image,
+        lyrics: rec.lyrics,
+        plainLyrics: rec.plainLyrics,
+        usedBases,
+        zipEntries,
+        manifestTracks,
+        folder: 'tracks',
+      })
+    }
+  }
+
+  if (hasCatalogToPack) {
+    for (let i = 0; i < selectedCatalogSongs.length; i++) {
+      const song = selectedCatalogSongs[i]
+      const audioBlob = await fetchBlobSafe(song.audio)
+      if (!audioBlob) continue
+      const edit = editById.get(song.id)
+      const coverBlob = edit?.image || (await fetchBlobSafe(song.cover))
+      const fileName = pathnameOf(song.audio).split('/').pop() || `${song.title}.mp3`
+      pushTrackToZip({
+        index: trackIndex++,
+        id: song.id,
+        source: 'catalog',
+        title: song.title,
+        english: song.english,
+        artist: song.artist,
+        album: song.album,
+        genre: song.genre,
+        vocal: song.vocal,
+        duration: song.duration,
+        importedAt: Date.now(),
+        fileName,
+        audioBlob,
+        coverBlob,
+        lyrics: song.lyrics,
+        plainLyrics: song.plainLyrics,
+        usedBases,
+        zipEntries,
+        manifestTracks,
+        folder: 'tracks',
       })
     }
   }
 
   const manifestEdits = []
-  if (includeTracks && remoteEdits.length) {
+  if ((hasLocalToPack || hasCatalogToPack) && remoteEdits.length) {
     for (let i = 0; i < remoteEdits.length; i++) {
       const patch = remoteEdits[i]
       let coverPath = ''
@@ -319,9 +506,7 @@ export async function restoreBundleZip(
         ? new File(
             [await imgEntry.extractBlob(mimeFromExt(imgEntry.path))],
             imgEntry.path.replace(/^.*\//, ''),
-            {
-              type: mimeFromExt(imgEntry.path),
-            },
+            { type: mimeFromExt(imgEntry.path) },
           )
         : null
       const tags = await readEmbedded(audioFile).catch(() => ({}))
@@ -348,19 +533,21 @@ export async function restoreBundleZip(
   if (importTracks && trackItems.length) {
     for (let i = 0; i < trackItems.length; i++) {
       const item = trackItems[i]
-      const audioEntry = item?.audioPath ? entries.get(item.audioPath) : null
-      if (!audioEntry) {
-        skippedTracks++
-        onProgress?.(i + 1, trackItems.length)
-        continue
-      }
-      const sameId = songs.find((s) => s.id === item.id)
+      const sameId = songs.find((s) => s.id === item?.id)
       if (sameId) {
         idMap.set(item.id, sameId.id)
         skippedTracks++
         onProgress?.(i + 1, trackItems.length)
         continue
       }
+
+      const audioEntry = item?.audioPath ? entries.get(item.audioPath) : null
+      if (!audioEntry) {
+        skippedTracks++
+        onProgress?.(i + 1, trackItems.length)
+        continue
+      }
+
       const audioBlob = await audioEntry.extractBlob(item.audioMime || mimeFromExt(item.audioPath))
       const sameFile = songs.find(
         (s) =>
@@ -386,8 +573,11 @@ export async function restoreBundleZip(
         if (lrcEntry) lyrics = parseLrc(await lrcEntry.extractText())
       }
 
+      const nextId =
+        typeof item.id === 'string' && item.id.startsWith('local-') ? item.id : undefined
       const saved = await saveRestoredLocalTrack({
         ...item,
+        id: nextId,
         lyrics,
         file: new File([audioBlob], item.fileName || 'track.mp3', { type: audioBlob.type }),
         image: coverBlob,

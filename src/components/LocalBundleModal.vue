@@ -21,10 +21,51 @@ const emit = defineEmits(['close', 'restored'])
 const music = useMusic()
 const player = usePlayer()
 
+const byId = computed(() => new Map(songs.map((s) => [s.id, s])))
 const localSongs = computed(() => songs.filter((s) => s.id.startsWith('local-')))
-const localBytes = computed(() =>
-  localSongs.value.reduce((sum, s) => sum + (Number(s.fileSize) || 0), 0),
-)
+
+const audioSources = computed(() => {
+  const items = []
+  const favCatalogIds = music.favorites.filter(
+    (id) => !String(id).startsWith('local-') && byId.value.has(id),
+  )
+  if (favCatalogIds.length) {
+    items.push({
+      id: 'favorites',
+      name: '我喜欢的音乐',
+      ids: favCatalogIds,
+    })
+  }
+  for (const list of music.lists) {
+    const ids = list.songIds.filter((id) => !String(id).startsWith('local-') && byId.value.has(id))
+    if (ids.length) {
+      items.push({
+        id: list.id,
+        name: list.name,
+        ids,
+      })
+    }
+  }
+  return items
+})
+
+const selectedSources = ref(new Set(audioSources.value.map((src) => src.id)))
+
+const selectedCatalogIds = computed(() => {
+  const ids = []
+  for (const src of audioSources.value) {
+    if (selectedSources.value.has(src.id)) ids.push(...src.ids)
+  }
+  return [...new Set(ids)]
+})
+
+function toggleSource(id) {
+  const next = new Set(selectedSources.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selectedSources.value = next
+}
+
 const totalStatCount = computed(() =>
   Math.max(
     player.recent.length,
@@ -35,7 +76,8 @@ const totalStatCount = computed(() =>
 const tab = ref(
   props.initialFile
     ? 'import'
-    : props.initialTab || (localSongs.value.length ? 'export' : 'import'),
+    : props.initialTab ||
+        (localSongs.value.length || audioSources.value.length ? 'export' : 'import'),
 )
 
 // Export options
@@ -50,9 +92,25 @@ watch(
   },
 )
 
+const totalPackedTrackCount = computed(
+  () => (expTracks.value ? localSongs.value.length : 0) + selectedCatalogIds.value.length,
+)
+
+const estimatedBytes = computed(() => {
+  let bytes = expTracks.value
+    ? localSongs.value.reduce((sum, s) => sum + (Number(s.fileSize) || 0), 0)
+    : 0
+  for (const id of selectedCatalogIds.value) {
+    const song = byId.value.get(id)
+    // Built-in MP3s are ~128kbps (~16KB/sec) + ~100KB cover
+    if (song) bytes += Math.round((Number(song.duration) || 180) * 16500 + 100000)
+  }
+  return bytes
+})
+
 const canExport = computed(
   () =>
-    (expTracks.value && localSongs.value.length > 0) ||
+    totalPackedTrackCount.value > 0 ||
     (expCollection.value && (music.lists.length > 0 || music.favorites.length > 0)) ||
     (expStats.value && totalStatCount.value > 0),
 )
@@ -119,6 +177,7 @@ async function handleExport() {
   try {
     const { blob, fileName, trackCount } = await buildMigrationZip({
       includeTracks: expTracks.value && localSongs.value.length > 0,
+      catalogTrackIds: selectedCatalogIds.value,
       includeCollection: expCollection.value,
       includeStats: expStats.value,
       music,
@@ -131,10 +190,10 @@ async function handleExport() {
     triggerBlobDownload(blob, fileName)
     music.notify(
       trackCount
-        ? `已打包导出 ${trackCount} 首本地音乐（${formatBytes(blob.size)}）`
-        : '已导出歌单与统计迁移包',
+        ? `已打包导出 ${trackCount} 首歌曲压缩包（${formatBytes(blob.size)}）`
+        : '已导出歌单与统计配置包',
     )
-    resultNote.value = `已开始下载 ${fileName}（${formatBytes(blob.size)}）`
+    resultNote.value = `已开始下载 ${fileName}（共 ${trackCount} 首歌曲 · ${formatBytes(blob.size)}）`
   } catch (e) {
     error.value = e.message || '打包导出失败，请重试'
   } finally {
@@ -177,7 +236,7 @@ async function handleRestore() {
     )
     const parts = []
     if (res.importedTracks) parts.push(`导入 ${res.importedTracks} 首歌曲`)
-    if (res.skippedTracks) parts.push(`跳过重复 ${res.skippedTracks} 首`)
+    if (res.skippedTracks) parts.push(`匹配已有曲目 ${res.skippedTracks} 首`)
     if (res.mergedPlaylists) parts.push(`同步 ${res.mergedPlaylists} 个歌单`)
     const summaryText = parts.length ? parts.join('，') : '已同步备份数据'
     music.notify(summaryText)
@@ -220,11 +279,11 @@ async function handleRestore() {
       </div>
 
       <div v-if="tab === 'export'" class="bundle-section">
-        <div class="bundle-stats" aria-label="当前可导出数据">
+        <div class="bundle-stats" aria-label="当前准备打包内容">
           <div class="bundle-stat">
-            <small>本地歌曲</small>
+            <small>打包歌曲数</small>
             <strong>
-              {{ localSongs.length }}
+              {{ totalPackedTrackCount }}
               <span>首</span>
             </strong>
           </div>
@@ -233,32 +292,53 @@ async function handleRestore() {
             <strong>{{ music.favorites.length }} / {{ music.lists.length }}</strong>
           </div>
           <div class="bundle-stat">
-            <small>预计体积</small>
-            <strong>{{ localSongs.length ? formatBytes(localBytes) : '< 10 KB' }}</strong>
+            <small>预计大小</small>
+            <strong>{{ totalPackedTrackCount ? formatBytes(estimatedBytes) : '< 10 KB' }}</strong>
           </div>
         </div>
 
-        <div class="bundle-checks" role="group" aria-label="选择导出内容">
-          <label class="bundle-check" :class="{ disabled: !localSongs.length }">
-            <input v-model="expTracks" type="checkbox" :disabled="!localSongs.length || busy" />
+        <div class="bundle-checks" role="group" aria-label="选择要装入压缩包的内容">
+          <label v-if="localSongs.length" class="bundle-check">
+            <input v-model="expTracks" type="checkbox" :disabled="busy" />
             <div>
-              <b>本地音乐文件（音频 + 封面 + LRC 歌词）</b>
-              <small>
-                {{
-                  localSongs.length
-                    ? `共 ${localSongs.length} 首，解压后也可直接作为普通 MP3/LRC 文件夹播放`
-                    : '当前还没有导入本地歌曲，可先去导入或仅导出下方歌单配置'
-                }}
-              </small>
+              <b>本地上传的歌曲文件（{{ localSongs.length }} 首）</b>
+              <small>导出音频本体、封面图片与同步 LRC 歌词文件</small>
             </div>
           </label>
+
+          <div v-if="audioSources.length" class="source-group">
+            <div class="source-head">
+              <b>导出收藏与歌单里的内置歌曲（MP3 + 封面 + LRC）</b>
+              <small>勾选后会把对应歌曲的真实音频、封面和歌词打包进 tracks/ 文件夹</small>
+            </div>
+            <div class="source-pills">
+              <button
+                v-for="src in audioSources"
+                :key="src.id"
+                type="button"
+                class="source-pill"
+                :aria-pressed="selectedSources.has(src.id)"
+                :disabled="busy"
+                @click="toggleSource(src.id)"
+              >
+                <Check v-if="selectedSources.has(src.id)" :size="13" />
+                {{ src.name }}
+                <span>{{ src.ids.length }} 首</span>
+              </button>
+            </div>
+          </div>
+          <p v-else-if="!localSongs.length" class="empty-tracks-tip">
+            提示：先在曲库给喜欢的歌点红心、建歌单，或在「本地」导入音频后，即可将真实 MP3
+            歌曲打包进 .zip。
+          </p>
 
           <label class="bundle-check">
             <input v-model="expCollection" type="checkbox" :disabled="busy" />
             <div>
-              <b>我喜欢的音乐与自建歌单</b>
+              <b>附带歌单编排与收藏清单</b>
               <small>
-                {{ music.favorites.length }} 首红心收藏 · {{ music.lists.length }} 个自建歌单
+                {{ music.favorites.length }} 首收藏 ·
+                {{ music.lists.length }} 个歌单，供另一台声境一键还原
               </small>
             </div>
           </label>
@@ -266,8 +346,8 @@ async function handleRestore() {
           <label class="bundle-check">
             <input v-model="expStats" type="checkbox" :disabled="busy" />
             <div>
-              <b>听歌次数与最近播放记录</b>
-              <small>共 {{ totalStatCount }} 条播放统计记录</small>
+              <b>附带听歌次数与最近播放统计</b>
+              <small>共 {{ totalStatCount }} 条播放记录</small>
             </div>
           </label>
         </div>
@@ -279,7 +359,8 @@ async function handleRestore() {
         </p>
 
         <div class="bundle-footer">
-          <small v-if="busy && stepTotal">正在打包 {{ stepDone }} / {{ stepTotal }}…</small>
+          <small v-if="busy && stepTotal">正在打包文件 {{ stepDone }} / {{ stepTotal }}…</small>
+          <small v-else-if="busy">正在读取音频与封面资源…</small>
           <button
             type="button"
             class="solid bundle-submit"
@@ -287,7 +368,13 @@ async function handleRestore() {
             @click="handleExport"
           >
             <Archive :size="16" />
-            {{ busy ? '正在生成压缩包…' : '一键打包下载 .zip' }}
+            {{
+              busy
+                ? '正在生成压缩包…'
+                : totalPackedTrackCount
+                  ? `打包下载 ${totalPackedTrackCount} 首歌 (.zip)`
+                  : '仅导出歌单配置 (.zip)'
+            }}
           </button>
         </div>
       </div>
@@ -330,8 +417,8 @@ async function handleRestore() {
             <label v-if="inspected.summary.trackCount" class="bundle-check">
               <input v-model="impTracks" type="checkbox" :disabled="busy" />
               <div>
-                <b>还原本地歌曲（{{ inspected.summary.trackCount }} 首）</b>
-                <small>自动恢复音频、封面与同步歌词，已存在的相同曲目自动跳过</small>
+                <b>还原包内歌曲（{{ inspected.summary.trackCount }} 首）</b>
+                <small>自动恢复音频、封面与同步歌词，内置或已存在的相同曲目自动跳过</small>
               </div>
             </label>
 
@@ -496,11 +583,6 @@ async function handleRestore() {
   cursor: pointer;
 }
 
-.bundle-check.disabled {
-  opacity: 0.52;
-  cursor: default;
-}
-
 .bundle-check input[type='checkbox'] {
   width: 16px !important;
   height: 16px;
@@ -509,19 +591,72 @@ async function handleRestore() {
   accent-color: #18181a;
 }
 
-.bundle-check b {
+.bundle-check b,
+.source-head b {
   display: block;
   font-size: 13.5px;
   color: var(--value-ink);
   line-height: 1.4;
 }
 
-.bundle-check small {
+.bundle-check small,
+.source-head small {
   display: block;
   margin-top: 3px;
   font-size: 12px;
   color: var(--label-ink);
   line-height: 1.5;
+}
+
+.source-group {
+  padding: 11px 4px 13px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.source-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #dcdde2;
+  background: #ffffff;
+  color: var(--tab-ink);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.source-pill:hover:not(:disabled) {
+  border-color: #a3a5af;
+  filter: none;
+}
+
+.source-pill[aria-pressed='true'] {
+  background: var(--tab-active-bg);
+  border-color: var(--tab-active-bg);
+  color: var(--tab-active-ink);
+}
+
+.source-pill span {
+  opacity: 0.72;
+  font-size: 11.5px;
+}
+
+.empty-tracks-tip {
+  margin: 6px 0 !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--label-ink);
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .bundle-drop {

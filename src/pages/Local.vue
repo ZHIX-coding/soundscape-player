@@ -188,9 +188,9 @@ function imported() {
             <FolderOpen />
             选择文件夹
           </button>
-          <button @click="openBundle(catalog.length ? 'export' : 'import')">
+          <button @click="openBundle()">
             <Archive />
-            {{ catalog.length ? '打包与迁移' : '导入迁移包' }}
+            打包与迁移
           </button>
           <input ref="folder" hidden type="file" webkitdirectory multiple @change="chooseFolder" />
         </div>
