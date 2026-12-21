@@ -1,6 +1,16 @@
 <script setup>
-import { computed, inject, ref, shallowRef, nextTick, onMounted, onUnmounted } from 'vue'
 import {
+  defineAsyncComponent,
+  computed,
+  inject,
+  ref,
+  shallowRef,
+  nextTick,
+  onMounted,
+  onUnmounted,
+} from 'vue'
+import {
+  Archive,
   ListChecks,
   FolderOpen,
   Upload,
@@ -18,10 +28,25 @@ import BatchManager from '../components/BatchManager.vue'
 import TrackActions from '../components/TrackActions.vue'
 import TrackViews from '../components/TrackViews.vue'
 import SearchEmpty from '../components/SearchEmpty.vue'
+const LocalBundleModal = defineAsyncComponent(() => import('../components/LocalBundleModal.vue'))
 const player = usePlayer(),
   search = inject('search'),
   view = inject('localView')
 const managing = ref(false)
+const bundleOpen = ref(false)
+const bundleTab = ref('')
+const bundleFile = shallowRef(null)
+
+function openBundle(tab = '', file = null) {
+  bundleTab.value = tab
+  bundleFile.value = file
+  bundleOpen.value = true
+}
+
+function closeBundle() {
+  bundleOpen.value = false
+  bundleFile.value = null
+}
 const files = shallowRef(null),
   folder = ref(null),
   selected = ref(null),
@@ -85,7 +110,12 @@ function drop(e) {
   if (!e.dataTransfer.files.length) return
   e.preventDefault()
   if (files.value || document.querySelector('dialog[open]')) return
-  files.value = Array.from(e.dataTransfer.files)
+  const dropped = Array.from(e.dataTransfer.files)
+  if (dropped.length === 1 && /\.zip$/i.test(dropped[0].name)) {
+    openBundle('import', dropped[0])
+    return
+  }
+  files.value = dropped
 }
 const events = { dragover: over, dragleave: leave, drop, dragend: leave }
 onMounted(() => {
@@ -121,6 +151,9 @@ function imported() {
       @all="play"
     >
       <template #actions>
+        <button aria-label="打包与迁移" data-hint @click="openBundle('export')">
+          <Archive :size="19" />
+        </button>
         <button aria-label="导入歌曲" data-hint @click="files = []">
           <Upload :size="19" />
         </button>
@@ -164,6 +197,10 @@ function imported() {
             <FolderOpen />
             选择文件夹
           </button>
+          <button @click="openBundle()">
+            <Archive />
+            打包与迁移
+          </button>
           <input ref="folder" hidden type="file" webkitdirectory multiple @change="chooseFolder" />
         </div>
         <small v-if="!catalog.length">仅保存在当前浏览器</small>
@@ -186,6 +223,9 @@ function imported() {
             <option value="duration">按时长</option>
           </select>
         </label>
+        <button aria-label="打包与迁移" data-hint @click="openBundle('export')">
+          <Archive />
+        </button>
         <button aria-label="批量管理" data-hint @click="managing = true">
           <ListChecks />
         </button>
@@ -206,6 +246,13 @@ function imported() {
   </div>
   <TrackActions v-if="selected" :song="selected" @close="selected = null" />
   <ImportTrack v-if="files" :files="files" @close="files = null" @imported="imported" />
+  <LocalBundleModal
+    v-if="bundleOpen"
+    :initial-tab="bundleTab"
+    :initial-file="bundleFile"
+    @close="closeBundle"
+    @restored="imported"
+  />
 </template>
 <style scoped>
 .local-library {

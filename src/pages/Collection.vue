@@ -9,6 +9,7 @@ import {
   ArrowUp,
   ArrowDown,
   Disc3,
+  Download,
   Heart,
   ListMinus,
   ListPlus,
@@ -26,6 +27,7 @@ import Modal from '../components/Modal.vue'
 import PlaylistForm from '../components/PlaylistForm.vue'
 
 import { songs } from '../data/songs'
+import { usePlaylistDownload } from '../usePlaylistDownload'
 import { useMusic, usePlayer } from '../stores/music'
 
 const route = useRoute()
@@ -36,6 +38,7 @@ const search = inject('search')
 const clearSearch = inject('clearSearch')
 const activeId = inject('activeCollection')
 const panel = ref('')
+const { exportingZip, downloadPlaylist } = usePlaylistDownload(() => active.value)
 const pickerSearch = ref('')
 const selected = ref(new Set())
 const draft = ref([])
@@ -196,7 +199,8 @@ const matches = computed(() =>
             </p>
           </div>
           <div class="collection-tools">
-            <button v-if="active.tracks.length"
+            <button
+              v-if="active.tracks.length"
               data-compact-action
               type="button"
               class="collection-button collection-primary"
@@ -204,13 +208,15 @@ const matches = computed(() =>
             >
               <Pause v-if="playingCollection" />
               <Play v-else />
-              <span class="action-label">{{
-                playingCollection
-                  ? '暂停播放'
-                  : sameQueue && active.tracks.length
-                    ? '继续播放'
-                    : '播放全部'
-              }}</span>
+              <span class="action-label">
+                {{
+                  playingCollection
+                    ? '暂停播放'
+                    : sameQueue && active.tracks.length
+                      ? '继续播放'
+                      : '播放全部'
+                }}
+              </span>
             </button>
 
             <RouterLink
@@ -232,8 +238,20 @@ const matches = computed(() =>
               添加曲目
             </button>
             <button
+              v-if="active.tracks.length"
+              type="button"
+              class="collection-icon"
+              :disabled="exportingZip"
+              :aria-label="exportingZip ? '正在打包…' : '下载歌单 ZIP'"
+              data-hint
+              @click="downloadPlaylist"
+            >
+              <Download aria-hidden="true" />
+            </button>
+            <button
               v-if="list && active.tracks.length"
-              class="collection-icon" data-hint
+              class="collection-icon"
+              data-hint
               aria-label="管理曲目"
               @click="manage"
             >
@@ -243,7 +261,8 @@ const matches = computed(() =>
               v-if="list"
               type="button"
               class="collection-icon"
-              aria-label="编辑歌单" data-hint
+              aria-label="编辑歌单"
+              data-hint
               @click="panel = 'edit'"
             >
               <Pencil aria-hidden="true" />
@@ -252,7 +271,8 @@ const matches = computed(() =>
               v-if="list"
               type="button"
               class="collection-icon"
-              aria-label="删除歌单" data-hint
+              aria-label="删除歌单"
+              data-hint
               @click="panel = 'delete'"
             >
               <Trash2 aria-hidden="true" />
@@ -283,6 +303,17 @@ const matches = computed(() =>
             (track) => (sameQueue && track.id === player.id ? player.toggle() : play(track.id))
           "
         >
+          <template #actions>
+            <button
+              type="button"
+              :disabled="exportingZip"
+              :aria-label="exportingZip ? '正在打包…' : '下载歌单 ZIP'"
+              data-hint
+              @click="downloadPlaylist"
+            >
+              <Download :size="19" />
+            </button>
+          </template>
           <template #default="{ more }">
             <CollectionTrackList
               :key="active.id"
