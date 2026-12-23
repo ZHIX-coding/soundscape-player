@@ -10,6 +10,7 @@ import {
   Volume2,
   VolumeX,
   PanelsTopLeft,
+  PictureInPicture2,
 } from 'lucide-vue-next'
 import RecentButton from './RecentButton.vue'
 import FavoriteButton from './FavoriteButton.vue'
@@ -17,6 +18,7 @@ import { queueLocation } from '../browseOrigin'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
+import { useFloatingBall } from '../stores/floatingBall'
 import { usePlayer } from '../stores/music'
 
 const props = defineProps({
@@ -49,6 +51,7 @@ watch(volumeOpen, (open, _, onCleanup) => {
 })
 
 const player = usePlayer()
+const fb = useFloatingBall()
 const volumePercent = computed(() => Math.round(player.volume * 100))
 const duration = computed(() => (Number.isFinite(player.duration) ? player.duration : 0))
 const progress = computed(() =>
@@ -175,6 +178,21 @@ function clearSeekHover() {
         </div>
       </div>
       <RecentButton />
+      <button
+        v-if="fb.pipSupported"
+        type="button"
+        class="home-icon home-dock-pip"
+        :class="{ 'is-pip-live': fb.pipActive }"
+        data-pip-toggle
+        :aria-label="fb.pipActive ? '收回桌面置顶悬浮窗' : '桌面置顶悬浮窗'"
+        aria-description="悬浮于所有应用最上层"
+        :aria-pressed="fb.pipActive"
+        :aria-expanded="fb.confirmingPip"
+        data-hint
+        @click="fb.triggerFromButton($event)"
+      >
+        <PictureInPicture2 aria-hidden="true" />
+      </button>
     </div>
     <div
       class="home-seek"

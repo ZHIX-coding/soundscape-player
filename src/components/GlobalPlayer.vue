@@ -20,8 +20,10 @@ import {
   Trash2,
   LocateFixed,
   SlidersHorizontal,
+  PictureInPicture2,
 } from 'lucide-vue-next'
 import { playerFromQueue, queueFromPlayer, queueLocation } from '../browseOrigin'
+import { useFloatingBall } from '../stores/floatingBall'
 import { usePlayer } from '../stores/music'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
@@ -31,6 +33,7 @@ import HomeFloatingDock from './HomeFloatingDock.vue'
 defineProps({ compact: Boolean, nowPlaying: Boolean })
 const route = useRoute()
 const p = usePlayer(),
+  fb = useFloatingBall(),
   openShortcuts = inject('openShortcuts', () => {}),
   panel = ref('')
 const preview = ref(null)
@@ -119,6 +122,10 @@ function changeTrack(offset) {
 function cycle() {
   p.cycleMode()
 }
+function togglePipFromSettings(event) {
+  panel.value = ''
+  fb.triggerFromButton(event)
+}
 </script>
 <template>
   <HomeFloatingDock
@@ -205,6 +212,20 @@ function cycle() {
           <VolumeX v-else />
         </button>
         <button
+          v-if="fb.pipSupported"
+          type="button"
+          class="icon wide-only dock-pip-btn"
+          :class="{ 'is-pip-live': fb.pipActive }"
+          data-pip-toggle
+          :aria-label="fb.pipActive ? '收回桌面置顶悬浮窗' : '桌面置顶悬浮窗'"
+          :aria-pressed="fb.pipActive"
+          :aria-expanded="fb.confirmingPip"
+          data-hint
+          @click="fb.triggerFromButton($event)"
+        >
+          <PictureInPicture2 />
+        </button>
+        <button
           type="button"
           class="icon wide-only"
           aria-label="快捷键 (?)"
@@ -272,6 +293,12 @@ function cycle() {
         <option v-for="mode in p.modes" :key="mode">{{ mode }}</option>
       </select>
     </label>
+    <div v-if="panel === '播放设置' && fb.pipSupported" class="pip-setting-row">
+      <span>桌面最上层悬浮窗</span>
+      <button type="button" class="pill" data-pip-toggle @click="togglePipFromSettings">
+        {{ fb.pipActive ? '收回置顶小窗' : '开启置顶小窗' }}
+      </button>
+    </div>
     <template v-if="panel === '列表'">
       <div v-if="confirmingClear" class="queue-clear-confirm">
         <p>清空播放队列并停止当前播放？</p>
