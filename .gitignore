@@ -5,3 +5,7 @@ dist/
 /music-library.local/
 /.local-userdata.json
 /.local-userdata.json.tmp
+
+# Local browser checks and screenshots
+/.playwright-cli/
+/output/
