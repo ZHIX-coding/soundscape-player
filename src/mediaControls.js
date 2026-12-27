@@ -94,8 +94,9 @@ export function installMediaSession(player) {
   }
 }
 
-export function installPlaybackShortcuts({ player, music, helpOpen }) {
+export function installPlaybackShortcuts({ player, music, helpOpen, targetWindow = window }) {
   let suppressSpaceKeyup = false
+  const doc = targetWindow.document
 
   function intercept(event) {
     event.preventDefault()
@@ -120,7 +121,7 @@ export function installPlaybackShortcuts({ player, music, helpOpen }) {
       return
 
     if (event.key === '?') {
-      const openDialog = document.querySelector('dialog[open]')
+      const openDialog = doc.querySelector('dialog[open]')
       if (!openDialog || helpOpen.value) {
         intercept(event)
         helpOpen.value = !helpOpen.value
@@ -128,7 +129,7 @@ export function installPlaybackShortcuts({ player, music, helpOpen }) {
       return
     }
 
-    if (document.querySelector('dialog[open]')) return
+    if (doc.querySelector('dialog[open]')) return
 
     if (event.code === 'Space' || event.key === ' ') {
       if (event.shiftKey || !player.song) return
@@ -176,10 +177,10 @@ export function installPlaybackShortcuts({ player, music, helpOpen }) {
     }
   }
 
-  window.addEventListener('keydown', onKeydown)
-  window.addEventListener('keyup', onKeyup, true)
+  targetWindow.addEventListener('keydown', onKeydown)
+  targetWindow.addEventListener('keyup', onKeyup, true)
   return () => {
-    window.removeEventListener('keydown', onKeydown)
-    window.removeEventListener('keyup', onKeyup, true)
+    targetWindow.removeEventListener('keydown', onKeydown)
+    targetWindow.removeEventListener('keyup', onKeyup, true)
   }
 }

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { read, save } from './persistence'
 import HomeTopBar from './components/HomeTopBar.vue'
 import GlobalPlayer from './components/GlobalPlayer.vue'
+import FloatingBall from './components/FloatingBall.vue'
 import ShortcutHelp from './components/ShortcutHelp.vue'
 import { installMediaSession, installPlaybackShortcuts } from './mediaControls'
 import { useMusic, usePlayer } from './stores/music'
@@ -111,6 +112,7 @@ onBeforeUnmount(() => {
     </p>
   </main>
   <GlobalPlayer :compact="route.path === '/queue'" :now-playing="route.path === '/player'" />
+  <FloatingBall />
   <ShortcutHelp v-if="helpOpen" @close="helpOpen = false" />
   <Transition>
     <div v-if="m.message" class="toast" role="status">{{ m.message }}</div>
