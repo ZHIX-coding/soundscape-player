@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-const b = await chromium.launch({ channel: 'chrome' })
+const b = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 780 }, deviceScaleFactor: 0.6 })
   p.setDefaultTimeout(5000)

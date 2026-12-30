@@ -7,101 +7,145 @@ const browser = await chromium.launch({
 })
 const origin = process.env.PREVIEW_URL || 'http://127.0.0.1:4212/'
 try {
-  const context = await browser.newContext()
+  const context = await browser.newContext({ viewport: { width: 1366, height: 860 } })
   const page = await context.newPage()
+  const popups = []
   const errors = []
-  page.context().setDefaultTimeout(7000)
-  page.context().on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)))
-  page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(origin, { timeout: 30000 })
-  const toggle = page.locator('[data-pip-toggle]').first()
-  await toggle.click()
-  await page.keyboard.press('Escape')
-  await page.locator('.fpip-confirm-card').waitFor({ state: 'hidden' })
-  await toggle.click()
-  await page.locator('.fpip-remember input').check()
-  const open = async (trigger) => {
-    const ready = page.context().waitForEvent('page')
-    await trigger.click()
-    const win = await ready
-    await win.setViewportSize({ width: 348, height: 132 })
-    await win.locator('.fpip-shell').waitFor()
-    assert(
-      await win.evaluate(
-        () => document.body.scrollWidth <= innerWidth && document.body.scrollHeight <= innerHeight,
-      ),
-    )
-    return win
-  }
-  const pip = await open(page.locator('.fpip-btn-ok'))
-  const title = pip.locator('.fpip-song-title')
-  assert.equal(await title.innerText(), 'Yellow')
-  await pip.locator('[aria-label="下一首"]').click()
-  await page.locator('.home-dock-meta').filter({ hasText: 'Fix You' }).waitFor()
-  await page.locator('.home-dock [aria-label="上一首"]').click()
-  await title.filter({ hasText: 'Yellow' }).waitFor()
-  await page.locator('.home-dock-play[aria-label="暂停"]').click()
-  await pip.locator('[aria-label="喜欢"]').click()
-  await pip.locator('[aria-label="取消喜欢"]').waitFor()
-  await pip.locator('.fball-sub').click()
-  await pip.setViewportSize({ width: 356, height: 456 })
-  assert.equal(await pip.locator('.fball-list-row').count(), 176)
-  await pip.locator('.fball-volume button').click()
-  assert.equal(await pip.locator('.fball-range').inputValue(), '0')
-  await pip.locator('.fball-volume button').click()
-  assert.equal(await pip.locator('.fball-range').inputValue(), '0.7')
-  await pip.locator('.fpip-seek').hover()
-  await pip.locator('.fpip-seek output').waitFor()
-  await pip.getByRole('tab', { name: '歌词' }).click()
-  const line = pip.locator('.fball-list-row').nth(4)
-  await line.click()
-  await pip.locator('.fball-list-row.is-current').waitFor()
-  assert.equal(await line.innerText(), await pip.locator('.fpip-lyric-line').innerText())
-  await pip.locator('.fball-lyric-list').hover()
-  await pip.mouse.wheel(0, 140)
-  await pip.locator('.pip-follow').click()
-  await pip.locator('.pip-follow').waitFor({ state: 'hidden' })
-  await pip.waitForFunction(() => {
-    const list = document.querySelector('.fball-lyric-list').getBoundingClientRect()
-    const row = document.querySelector('.fball-lyric-list .is-current').getBoundingClientRect()
-    return Math.abs(row.top + row.height / 2 - list.top - list.height / 2) < 3
+  context.setDefaultTimeout(7000)
+  context.on('page', (p) => {
+    popups.push(p.url())
+    p.on('pageerror', (e) => errors.push(e.message))
   })
-  await page.locator('.home-dock-track').click()
-  await page.locator('.dock-pip-btn[aria-pressed=true]').waitFor()
-  await pip.close()
-  await page.locator('.dock-pip-btn[aria-pressed=false]').waitFor()
-  const again = await open(toggle)
-  await again.locator('.fpip-recall-btn').evaluate((btn) => btn.click())
-  await page.locator('.dock-pip-btn[aria-pressed=false]').waitFor()
-  const fallback = await page.context().newPage()
-  await fallback.addInitScript(() => {
-    Object.defineProperty(window, 'documentPictureInPicture', { value: undefined })
-    const capture = HTMLCanvasElement.prototype.captureStream
+  page.on('pageerror', (e) => errors.push(e.message))
+
+  await page.addInitScript(() => {
+    window.__pipFrames = []
+    window.__mediaHandlers = {}
+    if (navigator.mediaSession?.setActionHandler) {
+      const origSet = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession)
+      navigator.mediaSession.setActionHandler = (action, fn) => {
+        window.__mediaHandlers[action] = fn
+        return origSet(action, fn)
+      }
+    }
+    const origCapture = HTMLCanvasElement.prototype.captureStream
     HTMLCanvasElement.prototype.captureStream = function (...args) {
-      const stream = capture.apply(this, args)
-      window.testVideoTrack = stream.getTracks()[0]
+      window.__pipCanvas = this
+      const stream = origCapture.apply(this, args)
+      window.__pipTrack = stream.getTracks()[0]
       return stream
     }
   })
-  await fallback.goto(origin, { timeout: 30000 })
-  const videoToggle = fallback.locator('[data-pip-toggle]').first()
-  await videoToggle.click()
-  await fallback.waitForFunction(
-    () => document.pictureInPictureElement && window.testVideoTrack?.readyState === 'live',
+
+  await page.goto(origin, { timeout: 30000 })
+  const toggle = page.locator('[data-pip-toggle]').first()
+  await toggle.waitFor()
+
+  // 1. Confirm popover Escape & outside-click dismissal
+  await toggle.click()
+  await page.locator('.fpip-confirm-card').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('.fpip-confirm-card').waitFor({ state: 'hidden' })
+
+  await toggle.click()
+  await page.locator('.fpip-confirm-card').waitFor()
+  await page.mouse.click(20, 20)
+  await page.locator('.fpip-confirm-card').waitFor({ state: 'hidden' })
+
+  // 2. Check "下次直接开启" and enter borderless Video PiP (zero URL-bar popup window)
+  await toggle.click()
+  await page.locator('.fpip-remember input').check()
+  await page.locator('.fpip-btn-ok').click()
+
+  await page.waitForFunction(
+    () =>
+      document.pictureInPictureElement?.tagName === 'VIDEO' &&
+      window.__pipTrack?.readyState === 'live',
   )
-  await videoToggle.click()
-  await fallback.waitForFunction(
-    () => !document.pictureInPictureElement && window.testVideoTrack?.readyState === 'ended',
+  assert.equal(popups.length, 0, '无边框画中画不应弹出带网址栏的独立浏览器子页面')
+  await page.locator('.home-dock-pip.is-pip-live[aria-pressed="true"]').waitFor()
+
+  const dims = await page.evaluate(() => ({
+    w: window.__pipCanvas?.width,
+    h: window.__pipCanvas?.height,
+    metaTitle: navigator.mediaSession?.metadata?.title,
+  }))
+  assert.equal(dims.w, 720)
+  assert.equal(dims.h, 270)
+  assert.equal(dims.metaTitle, 'Yellow')
+
+  // 3. MediaSession controls (nexttrack / previoustrack / play / pause / seekto) & live Canvas redraw
+  const snapshotBefore = await page.evaluate(() => window.__pipCanvas.toDataURL())
+  await page.evaluate(() => window.__mediaHandlers.nexttrack?.())
+  await page.locator('.home-dock-meta').filter({ hasText: 'Fix You' }).waitFor()
+  await page.waitForFunction(
+    (prev) =>
+      navigator.mediaSession?.metadata?.title === 'Fix You' &&
+      window.__pipCanvas.toDataURL() !== prev,
+    snapshotBefore,
   )
-  await fallback.addInitScript(() =>
-    Object.defineProperty(document, 'pictureInPictureEnabled', { value: false }),
+
+  await page.evaluate(() => window.__mediaHandlers.seekto?.({ seekTime: 28.4 }))
+  await page.evaluate(() => window.__mediaHandlers.pause?.())
+  await page.locator('.home-dock-play[aria-label="播放"]').waitFor()
+
+  await page.evaluate(() => window.__mediaHandlers.previoustrack?.())
+  await page.locator('.home-dock-meta').filter({ hasText: 'Yellow' }).waitFor()
+  await page.evaluate(() => window.__mediaHandlers.pause?.())
+
+  // 4. Cross-route persistence (/library -> /player) and native exitPictureInPicture cleanup
+  await page.locator('.home-dock-track').click()
+  await page.locator('.dock-pip-btn.is-pip-live[aria-pressed="true"]').waitFor()
+
+  await page.evaluate(() => document.exitPictureInPicture())
+  await page.locator('.dock-pip-btn[aria-pressed="false"]').waitFor()
+  await page.waitForFunction(() => window.__pipTrack?.readyState === 'ended')
+
+  // 5. Direct 1-click re-open with skipConfirm & status-bar button close
+  const stageToggle = page.locator('.dock-pip-btn')
+  await stageToggle.click()
+  await page.waitForFunction(
+    () => Boolean(document.pictureInPictureElement) && window.__pipTrack?.readyState === 'live',
   )
-  await fallback.reload()
-  await fallback.locator('.home-dock').waitFor()
-  assert.equal(await videoToggle.count(), 0)
-  console.log('视频兼容模式、关闭释放轨道和不支持时隐藏入口通过')
+  await stageToggle.click()
+  await page.waitForFunction(
+    () => !document.pictureInPictureElement && window.__pipTrack?.readyState === 'ended',
+  )
+
+  // 6. Permission rejection (NotAllowedError) clean stream release & user toast
+  const denied = await context.newPage()
+  denied.on('pageerror', (e) => errors.push(e.message))
+  await denied.addInitScript(() => {
+    const origCapture = HTMLCanvasElement.prototype.captureStream
+    HTMLCanvasElement.prototype.captureStream = function (...args) {
+      const stream = origCapture.apply(this, args)
+      window.__deniedTrack = stream.getTracks()[0]
+      return stream
+    }
+    HTMLVideoElement.prototype.requestPictureInPicture = async () => {
+      throw new DOMException('Denied', 'NotAllowedError')
+    }
+  })
+  await denied.goto(origin, { timeout: 30000 })
+  await denied.locator('[data-pip-toggle]').first().click()
+  await denied.locator('.toast').filter({ hasText: '权限' }).waitFor()
+  await denied.waitForFunction(() => window.__deniedTrack?.readyState === 'ended')
+  assert.equal(await denied.locator('.home-dock-pip.is-pip-live').count(), 0)
+  await denied.close()
+
+  // 7. Unsupported environment hides entry button cleanly
+  const unsupported = await context.newPage()
+  unsupported.on('pageerror', (e) => errors.push(e.message))
+  await unsupported.addInitScript(() => {
+    Object.defineProperty(document, 'pictureInPictureEnabled', { value: false })
+  })
+  await unsupported.goto(origin, { timeout: 30000 })
+  await unsupported.locator('.home-dock').waitFor()
+  assert.equal(await unsupported.locator('[data-pip-toggle]').count(), 0)
+  await unsupported.close()
+
   assert.deepEqual(errors, [])
-  console.log('独立小窗、双向切歌、收藏、队列、歌词跳转、跨页与两次关闭通过')
+  console.log('无边框画中画悬浮窗、媒体会话控制、跨页保持、权限拒绝恢复与轨道释放全部通过')
 } finally {
   await browser.close()
 }

@@ -1,6 +1,9 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const b = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const b = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || 'chrome',
+  args: ['--mute-audio'],
+})
 try {
   for (const mobile of [false, true]) {
     const p = await b.newPage({

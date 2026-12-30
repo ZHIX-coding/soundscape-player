@@ -4,7 +4,10 @@ import fs from 'node:fs'
 const ids = JSON.parse(fs.readFileSync('public/music-library/catalog.json', 'utf8'))
   .songs.slice(0, 5)
   .map((s) => 'remote:' + s.id)
-const b = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const b = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || 'chrome',
+  args: ['--mute-audio'],
+})
 try {
   const p = await b.newPage()
   p.setDefaultTimeout(5000)

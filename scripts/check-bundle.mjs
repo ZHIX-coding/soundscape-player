@@ -9,7 +9,7 @@ bytes[41] ^= 1
 const damaged = await readZipEntries(new Blob([bytes]))
 await assert.rejects(damaged.get('中文.lrc').extractText(), /损坏/)
 const base = process.env.PREVIEW_URL || 'http://127.0.0.1:4212/'
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
 try {
   const source = await browser.newPage()
   source.setDefaultTimeout(9000)
@@ -61,13 +61,11 @@ try {
   ])
   await target.getByRole('button', { name: '打包与迁移' }).first().click()
   await target.getByRole('tab', { name: '导入还原' }).click()
-  await target
-    .locator('input[accept*="zip"]')
-    .setInputFiles({
-      name: 'bad.zip',
-      mimeType: 'application/zip',
-      buffer: Buffer.from(await malformed.arrayBuffer()),
-    })
+  await target.locator('input[accept*="zip"]').setInputFiles({
+    name: 'bad.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await malformed.arrayBuffer()),
+  })
   await target.getByRole('alert').filter({ hasText: '迁移包歌词格式错误' }).waitFor()
   assert.equal(await target.locator('.bundle-preview').count(), 0)
   await target.keyboard.press('Escape')

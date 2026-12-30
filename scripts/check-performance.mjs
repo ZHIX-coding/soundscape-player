@@ -1,7 +1,10 @@
 import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-const b = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const b = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || 'chrome',
+  args: ['--mute-audio'],
+})
 try {
   const p = await b.newPage({ viewport: { width: 1280, height: 760 } })
   const errors = []

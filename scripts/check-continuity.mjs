@@ -10,7 +10,10 @@ assert.equal(raw.length, 4)
 const queue = JSON.parse(readFileSync('public/music-library/catalog.json'))
   .songs.slice(0, 7)
   .map((s) => 'remote:' + s.id)
-const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL || 'chrome',
+  args: ['--mute-audio'],
+})
 try {
   const p = await browser.newPage()
   p.setDefaultTimeout(8000)

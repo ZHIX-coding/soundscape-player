@@ -43,17 +43,17 @@ node scripts/check-stage.mjs
 node scripts/check-bundle.mjs
 ```
 
-| 脚本 | 检查重点 |
-| --- | --- |
-| [integrated](scripts/check-integrated.mjs) | 浏览、播放、歌单、队列、本地入口 |
+| 脚本                                         | 检查重点                                                                               |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [integrated](scripts/check-integrated.mjs)   | 浏览、播放、歌单、队列、本地入口                                                       |
 | [reliability](scripts/check-reliability.mjs) | 连续插播与取消、失效歌单链接、曲库缺失后恢复收藏、删除播放中的本地歌曲、手动排序和刷新 |
-| [catalog](scripts/check-catalog.mjs) | 内置曲库风格、组合搜索排序、清除条件、异常记录和断网缓存 |
-| [storage](scripts/check-storage.mjs) | 模拟存储容量不足、损坏记录隔离与备份校验 |
-| [pip](scripts/check-pip.mjs) | Chrome 独立小窗、跨页、双向切歌、歌词定位、收藏、关闭与重开 |
-| [release](scripts/check-release.mjs) | 核对 dist 资源、依赖声明及本机文件隔离，运行前先构建 |
-| [artists](scripts/check-artists.mjs) | 关注、搜索、返回位置、六种宽度 |
-| [stage](scripts/check-stage.mjs) | 前奏、人声切换、歌词浏览、横竖屏 |
-| [bundle](scripts/check-bundle.mjs) | 损坏检测、曲序、手机尺寸重复导入 |
+| [catalog](scripts/check-catalog.mjs)         | 内置曲库风格、组合搜索排序、清除条件、异常记录和断网缓存                               |
+| [storage](scripts/check-storage.mjs)         | 模拟存储容量不足、损坏记录隔离与备份校验                                               |
+| [pip](scripts/check-pip.mjs)                 | 无边框画中画悬浮窗、跨页保持、媒体会话切歌、权限拒绝恢复与轨道释放                     |
+| [release](scripts/check-release.mjs)         | 核对 dist 资源、依赖声明及本机文件隔离，运行前先构建                                   |
+| [artists](scripts/check-artists.mjs)         | 关注、搜索、返回位置、六种宽度                                                         |
+| [stage](scripts/check-stage.mjs)             | 前奏、人声切换、歌词浏览、横竖屏                                                       |
+| [bundle](scripts/check-bundle.mjs)           | 损坏检测、曲序、手机尺寸重复导入                                                       |
 
 这些脚本使用独立浏览器上下文。部分断言依赖示例数据，替换正式曲库后应核对测试前提。预览使用构建产物，改动源码后须重新构建。
 
