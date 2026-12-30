@@ -12,9 +12,10 @@ function localUserDataPlugin() {
   let pending = Promise.resolve()
   async function readBackup() {
     try {
-      return JSON.parse(await fs.readFile(backupFile, 'utf8'))
+      const parsed = JSON.parse(await fs.readFile(backupFile, 'utf8'))
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
     } catch (error) {
-      if (error.code === 'ENOENT') return {}
+      if (error.code === 'ENOENT' || error instanceof SyntaxError) return {}
       throw error
     }
   }
@@ -49,7 +50,11 @@ function localUserDataPlugin() {
           let size = 0
           for await (const chunk of req) {
             size += chunk.length
-            if (size > 2 * 1024 * 1024) return res.writeHead(413).end('{}')
+            if (size > 2 * 1024 * 1024) {
+              res.writeHead(413).end('{}')
+              req.destroy()
+              return
+            }
             chunks.push(chunk)
           }
           const data = JSON.parse(Buffer.concat(chunks).toString('utf8'))

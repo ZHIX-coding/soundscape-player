@@ -210,9 +210,10 @@ onBeforeRouteLeave((to) => {
 })
 function step(delta) {
   const box = rail.value
-  if (box)
+  const first = box?.children[0]
+  if (box && first)
     box.scrollBy({
-      left: delta * (box.children[0].offsetWidth + 16),
+      left: delta * (first.offsetWidth + 16),
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     })
 }
@@ -267,10 +268,7 @@ const visible = computed(() => {
 })
 const selection = computed(() => detail.value && { ...detail.value, tracks: visible.value })
 function matches(artist) {
-  return (
-    artist.tracks.length === player.queue.length &&
-    artist.tracks.every((t, i) => t.id === player.queue[i])
-  )
+  return Boolean(artist && player.isSameQueue(artist.tracks.map((t) => t.id)))
 }
 function play(artist, track) {
   if (matches(artist) && (!track || player.id === track.id)) player.toggle()

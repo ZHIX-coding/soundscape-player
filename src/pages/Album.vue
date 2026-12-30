@@ -25,12 +25,10 @@ const visible = computed(() =>
   search.value.trim() ? findTracks(tracks.value, search.value, true) : tracks.value,
 )
 const ids = computed(() => tracks.value.map((t) => t.id))
-const current = computed(
-  () =>
-    ids.value.length === player.queue.length && ids.value.every((id, i) => id === player.queue[i]),
-)
+const current = computed(() => player.isSameQueue(ids.value))
 const link = computed(() => ({ name: 'artist', params: { name: artist.value } }))
 function play(track) {
+  if (!record.value) return
   if (current.value && (!track || player.id === track.id)) player.toggle()
   else player.select(track?.id ?? ids.value[0], ids.value, '专辑 · ' + record.value.name)
 }

@@ -17,17 +17,20 @@ const outro = computed(() => props.phase === 'outro')
 const label = computed(() => ({ intro: '跳过前奏', break: '跳过间奏', outro: '尾奏' })[props.phase])
 const remaining = computed(() => Math.ceil(Math.max(0, props.at - player.position)))
 const meter = ref(null)
-usePassageProgress(meter, () => props.start, () => props.at)
+usePassageProgress(
+  meter,
+  () => props.start,
+  () => props.at,
+)
 </script>
 
 <template>
   <div :class="compact ? 'compact-cue' : 'intro-sleeve'" :data-passage="phase">
     <div v-if="!compact" class="intro-record" aria-hidden="true">
-      <img :src="player.song.cover" alt="" draggable="false" />
+      <img :src="player.song?.cover" alt="" draggable="false" />
       <svg viewBox="0 0 100 100">
         <circle cx="50" cy="50" r="49" stroke-opacity=".2" />
-        <circle cx="50" cy="50" r="49" pathLength="1" stroke-dasharray="1"
-          ref="meter" />
+        <circle ref="meter" cx="50" cy="50" r="49" pathLength="1" stroke-dasharray="1" />
       </svg>
     </div>
     <component
@@ -80,7 +83,7 @@ usePassageProgress(meter, () => props.start, () => props.at)
   transform: rotate(-90deg);
   fill: none;
   stroke: currentColor;
-  stroke-width: .55;
+  stroke-width: 0.55;
 }
 .record-caption-cue {
   display: inline-flex;
@@ -93,31 +96,59 @@ usePassageProgress(meter, () => props.start, () => props.at)
   text-shadow: 0 1px 8px #0009;
   border-radius: 24px;
 }
-.intro-sleeve button { pointer-events: auto; }
-.intro-sleeve button:is(:hover, :focus-visible) { background: #ffffff18; }
-.intro-sleeve small { font-variant-numeric: tabular-nums; opacity: .78; }
+.intro-sleeve button {
+  pointer-events: auto;
+}
+.intro-sleeve button:is(:hover, :focus-visible) {
+  background: #ffffff18;
+}
+.intro-sleeve small {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
 .lyrics-panel > .compact-cue {
   position: absolute;
   top: 45%;
   left: 6px;
   translate: 0 -50%;
 }
-.lyrics-panel .compact-cue .voice-cue { display: inline-flex; margin: 0; color: #fff; }
-span.voice-cue { pointer-events: none; }
-.cinema-titles .outro-label { display: none; }
-:global(.lyrics-panel.has-opening > .lyrics) { opacity: 0; pointer-events: none; }
-.opening-leave-active button { pointer-events: none; }
+.lyrics-panel .compact-cue .voice-cue {
+  display: inline-flex;
+  margin: 0;
+  color: #fff;
+}
+span.voice-cue {
+  pointer-events: none;
+}
+.cinema-titles .outro-label {
+  display: none;
+}
+:global(.lyrics-panel.has-opening > .lyrics) {
+  opacity: 0;
+  pointer-events: none;
+}
+.opening-leave-active button {
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   :global(.now-playing:not(.reduce-motion) .intro-arrival > :is(.lyrics, .orbit-lyrics)) {
     animation: first-phrase 480ms ease-out;
   }
   :global(.now-playing:not(.reduce-motion) .opening-enter-active),
   :global(.now-playing:not(.reduce-motion) .opening-leave-active) {
-    transition: opacity 300ms ease, scale 380ms ease;
+    transition:
+      opacity 300ms ease,
+      scale 380ms ease;
   }
-  .opening-enter-from, .opening-leave-to { opacity: 0; scale: .94; }
+  .opening-enter-from,
+  .opening-leave-to {
+    opacity: 0;
+    scale: 0.94;
+  }
 }
 @keyframes first-phrase {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 </style>

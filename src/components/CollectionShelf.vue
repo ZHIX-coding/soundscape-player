@@ -53,7 +53,7 @@ function drag(dx, released = false) {
   }
   grab ??= {
     origin: position.value,
-    width: strip.value.querySelector('[data-depth="0"]')?.offsetWidth || 300,
+    width: strip.value?.querySelector('[data-depth="0"]')?.offsetWidth || 300,
   }
   const shift = grab.origin - target.value - dx / grab.width
   const direction = -Math.sign(dx)
@@ -119,7 +119,7 @@ function step(delta) {
 async function keyboard(delta) {
   step(delta)
   await nextTick()
-  strip.value.querySelector('[data-depth="0"]')?.focus({ preventScroll: true })
+  strip.value?.querySelector('[data-depth="0"]')?.focus({ preventScroll: true })
 }
 </script>
 <template>

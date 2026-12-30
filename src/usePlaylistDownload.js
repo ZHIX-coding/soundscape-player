@@ -8,7 +8,7 @@ export function usePlaylistDownload(getPlaylist) {
   async function downloadPlaylist() {
     if (exportingZip.value) return
     const playlist = getPlaylist()
-    if (!playlist.tracks.length) return
+    if (!playlist?.tracks?.length) return
     exportingZip.value = true
     try {
       const { exportPlaylistZip, formatBytes, triggerBlobDownload } = await import('./data/bundle')

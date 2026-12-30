@@ -48,12 +48,7 @@ const savedQueue = ref(null)
 const savedName = computed(
   () =>
     savedQueue.value &&
-    music.lists.find(
-      (item) =>
-        item.id === savedQueue.value &&
-        item.songIds.length === p.queue.length &&
-        item.songIds.every((key, i) => key === p.queue[i]),
-    )?.name,
+    music.lists.find((item) => item.id === savedQueue.value && p.isSameQueue(item.songIds))?.name,
 )
 function saveQueue() {
   if (savedName.value || !p.queue.length) return
@@ -68,13 +63,15 @@ function saveQueue() {
 const preview = ref(null)
 function previewSeek(event) {
   const range = event.currentTarget.getBoundingClientRect()
+  if (!range.width || !p.song) return
   const x = Math.min(range.right, Math.max(range.left, event.clientX))
   const at = (p.duration * (x - range.left)) / range.width
-  const bounds = event.currentTarget.closest('footer').getBoundingClientRect()
+  const bounds = event.currentTarget.closest('footer')?.getBoundingClientRect()
+  if (!bounds) return
   preview.value = {
     at,
     x: Math.min(bounds.width - 84, Math.max(84, x - bounds.left)),
-    text: lyricAt(p.song.lyrics, at),
+    text: lyricAt(p.song?.lyrics, at),
   }
 }
 const confirmingClear = ref(false)
@@ -143,7 +140,7 @@ async function confirmClear() {
   p.clearQueue()
   confirmingClear.value = false
   await nextTick()
-  discoverLink.value?.$el.focus()
+  discoverLink.value?.$el?.focus()
 }
 function changeTrack(offset) {
   if (canSwipe()) p.step(offset)
@@ -324,12 +321,7 @@ function cycle() {
     </label>
     <div v-if="panel === '播放设置' && fb.pipSupported" class="pip-setting-row">
       <span>桌面悬浮窗</span>
-      <button
-        type="button"
-        class="pill"
-        data-pip-toggle
-        @click="togglePipFromSettings"
-      >
+      <button type="button" class="pill" data-pip-toggle @click="togglePipFromSettings">
         {{ fb.pipActive ? '收回小窗' : '开启小窗' }}
       </button>
     </div>

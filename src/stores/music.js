@@ -2,7 +2,7 @@ import { computed, ref, watch, onScopeDispose } from 'vue'
 import { openSpectrum } from '../soundfield'
 import { defineStore } from 'pinia'
 import { songs } from '../data/songs'
-import { read, save, isRecord } from '../persistence'
+import { createId, read, save, isRecord } from '../persistence'
 const catalog = computed(() => new Map(songs.map((s) => [s.id, s])))
 function validIds(value) {
   return Array.isArray(value) ? [...new Set(value.filter((id) => catalog.value.has(id)))] : []
@@ -72,7 +72,7 @@ export const useMusic = defineStore('music', () => {
     if (list) Object.assign(list, { name, theme, description: description.trim() })
     else
       lists.value.push({
-        id: crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2),
+        id: createId(),
         name,
         theme,
         description: description.trim(),
@@ -349,9 +349,16 @@ export const usePlayer = defineStore('player', () => {
     persist()
     return play()
   }
+  function isSameQueue(ids) {
+    return (
+      Array.isArray(ids) &&
+      ids.length === queue.value.length &&
+      ids.every((key, i) => key === queue.value[i])
+    )
+  }
   function playFromList(key, tracks, { source: origin = '', expand = false } = {}) {
     const ids = tracks.map((track) => track.id)
-    const keep = ids.length === queue.value.length && ids.every((key, i) => key === queue.value[i])
+    const keep = isSameQueue(ids)
     if (keep && key === id.value && playing.value) {
       if (!expand) toggle()
       return
@@ -626,6 +633,7 @@ export const usePlayer = defineStore('player', () => {
     modes,
     seekVersion,
     select,
+    isSameQueue,
     playFromList,
     toggle,
     step,

@@ -118,11 +118,7 @@ const playingCollection = computed(() => player.playing && sameQueue.value)
 const duration = computed(() =>
   Math.round(active.value.tracks.reduce((sum, song) => sum + (Number(song.duration) || 0), 0) / 60),
 )
-const sameQueue = computed(
-  () =>
-    active.value.tracks.length === player.queue.length &&
-    active.value.tracks.every((track, index) => track.id === player.queue[index]),
-)
+const sameQueue = computed(() => player.isSameQueue(active.value.tracks.map((track) => track.id)))
 const visibleTracks = computed(() =>
   query.value
     ? active.value.tracks.filter((song) => trackMatches(song, query.value))

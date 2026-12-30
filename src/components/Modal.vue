@@ -9,13 +9,13 @@ onMounted(async () => {
   previous = document.activeElement
   await nextTick()
   if (!box.value) return
-  box.value.showModal()
+  if (!box.value.open) box.value.showModal()
   box.value.querySelector('[autofocus]')?.focus()
   emit('opened')
 })
 onBeforeUnmount(() => {
-  box.value?.close()
-  previous?.focus({ preventScroll: true })
+  if (box.value?.open) box.value.close()
+  if (previous?.isConnected) previous.focus({ preventScroll: true })
 })
 </script>
 <template>

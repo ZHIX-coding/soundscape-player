@@ -1,65 +1,3 @@
-.top-inner nav .queue-nav {
-  gap: 0;
-}
-.queue-nav span {
-  overflow: hidden;
-  max-width: 0;
-  opacity: 0;
-  transition:
-    max-width 0.24s ease,
-    opacity 0.18s;
-}
-.queue-nav:focus-visible span {
-  max-width: 7em;
-  opacity: 1;
-  margin-left: 7px;
-}
-@media (hover: hover) {
-  .queue-nav:hover span {
-    max-width: 7em;
-    opacity: 1;
-    margin-left: 7px;
-  }
-}
-.artists-view {
-  max-width: 1230px;
-  margin: 14px auto;
-}
-.artists-view h1 {
-  margin: 18px 0 25px;
-}
-.artist-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(155px, 100%), 1fr));
-  gap: clamp(12px, 2vw, 22px);
-}
-.artist-card {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px;
-  text-align: left;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--room-rail);
-}
-.artist-card:hover {
-  background: var(--room-panel);
-}
-.artist-card img {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 10px;
-  object-fit: cover;
-  margin-bottom: 5px;
-}
-.artist-card b {
-  overflow-wrap: anywhere;
-}
-.artist-card small {
-  font-size: 12px;
-}
-
 #main-content.wall-main {
   padding: 0;
   width: 100%;
@@ -499,30 +437,6 @@
   }
 }
 @media (max-width: 540px) {
-  .top-inner nav a {
-    gap: 3px;
-    padding-inline: 3px;
-  }
-  .top-inner nav a:not(.queue-nav) svg {
-    display: none;
-  }
-  .queue-nav {
-    position: relative;
-  }
-  .queue-nav span {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    width: max-content;
-    pointer-events: none;
-    transform: translateX(-50%);
-    margin: 6px 0 0;
-    padding: 5px 9px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--room-panel);
-    color: var(--room-ink);
-  }
   .wall-viewport {
     --wall-controls-space: 92;
   }

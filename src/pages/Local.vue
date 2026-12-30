@@ -77,12 +77,7 @@ const duration = computed(() => {
   const mins = Math.floor(total / 60)
   return (mins >= 60 ? Math.floor(mins / 60) + ' 小时 ' : '') + (mins % 60) + ' 分钟'
 })
-const playing = computed(
-  () =>
-    player.playing &&
-    matches.value.length === player.queue.length &&
-    matches.value.every((t, i) => t.id === player.queue[i]),
-)
+const playing = computed(() => player.playing && player.isSameQueue(matches.value.map((t) => t.id)))
 function play(song) {
   if (!song && playing.value) return player.toggle()
   player.playFromList((song || matches.value[0]).id, matches.value, { source: '本地音乐' })
@@ -97,17 +92,27 @@ function chooseFolder(e) {
   e.target.value = ''
 }
 function over(e) {
-  if (!e.dataTransfer.types.includes('Files')) return
+  if (!e.dataTransfer?.types?.includes('Files')) return
   e.preventDefault()
   if (files.value || document.querySelector('dialog[open]')) return
   dragging.value = true
 }
+function clearDrag() {
+  dragging.value = false
+}
 function leave(e) {
-  if (!e.relatedTarget) dragging.value = false
+  if (
+    !e.relatedTarget ||
+    e.clientX <= 0 ||
+    e.clientY <= 0 ||
+    e.clientX >= window.innerWidth ||
+    e.clientY >= window.innerHeight
+  )
+    dragging.value = false
 }
 function drop(e) {
   dragging.value = false
-  if (!e.dataTransfer.files.length) return
+  if (!e.dataTransfer?.files?.length) return
   e.preventDefault()
   if (files.value || document.querySelector('dialog[open]')) return
   const dropped = Array.from(e.dataTransfer.files)
@@ -117,7 +122,7 @@ function drop(e) {
   }
   files.value = dropped
 }
-const events = { dragover: over, dragleave: leave, drop, dragend: leave }
+const events = { dragover: over, dragleave: leave, drop, dragend: clearDrag, blur: clearDrag }
 onMounted(() => {
   for (const [event, fn] of Object.entries(events)) window.addEventListener(event, fn)
 })

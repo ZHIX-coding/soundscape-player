@@ -91,7 +91,7 @@ function dismissLayer(event) {
     details.querySelector('summary')?.focus()
     return
   }
-  if (event.target.closest('input,textarea,select,[contenteditable=true]')) return
+  if (event.target?.closest?.('input,textarea,select,[contenteditable=true]')) return
   const back = document.querySelector('#main-content [data-page-back]')
   if (back) {
     event.preventDefault()
@@ -124,8 +124,8 @@ onBeforeUnmount(() => {
   />
   <main
     id="main-content"
-    :data-reduced="appearance.reduceMotion || undefined"
     ref="main"
+    :data-reduced="appearance.reduceMotion || undefined"
     :class="{ 'wall-main': route.path === '/queue', 'home-main': browsing }"
     tabindex="-1"
   >

@@ -84,14 +84,16 @@ export function validLyrics(lines) {
   )
 }
 
-export async function readLyrics(file) {
-  const bytes = await file.arrayBuffer()
-  let text
+export function decodeText(bytes) {
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
-    text = new TextDecoder('gb18030').decode(bytes)
+    return new TextDecoder('gb18030').decode(bytes)
   }
+}
+
+export async function readLyrics(file) {
+  const text = decodeText(await file.arrayBuffer())
   const lyrics = parseLrc(text)
   if (!lyrics.length) throw new Error('歌词里没有找到时间标签，例如 [00:12.30]。')
   return lyrics

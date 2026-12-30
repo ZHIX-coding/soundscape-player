@@ -24,8 +24,13 @@ function refresh() {
   if (!w || !h) return
   accelerated.value = !!renderer
   renderer?.resize(w, h)
-  if (!renderer && (fallbackImage !== artwork.value.currentSrc ||
-      fallback.value.width !== w || fallback.value.height !== h)) drawFallback(w, h)
+  if (
+    !renderer &&
+    (fallbackImage !== artwork.value.currentSrc ||
+      fallback.value.width !== w ||
+      fallback.value.height !== h)
+  )
+    drawFallback(w, h)
   tick(performance.now(), true)
   ready.value = true
 }
@@ -35,8 +40,7 @@ function tick(now, force = false) {
     renderer?.draw(still ? 0 : player.mediaTime())
     previous = now
   }
-  if (renderer && player.playing && !still && !document.hidden)
-    frame = requestAnimationFrame(tick)
+  if (renderer && player.playing && !still && !document.hidden) frame = requestAnimationFrame(tick)
 }
 function loaded(event) {
   fallbackImage = undefined
@@ -89,6 +93,8 @@ function lost(e) {
   refresh()
 }
 function restored() {
+  renderer?.dispose()
+  if (!canvas.value || !artwork.value?.naturalWidth) return
   renderer = glassRenderer(canvas.value, artwork.value)
   refresh()
 }

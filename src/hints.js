@@ -9,11 +9,14 @@ export function installHints() {
   }
   function show(event) {
     if (event.pointerType === 'touch') return
-    const target = event.target.closest('[data-hint]')
+    if (active && !active.isConnected) hide()
+    const target = event.target?.closest?.('[data-hint]')
     if (!target || active === target) return
     if (event.type === 'focusin' && !target.matches(':focus-visible')) return
+    const label = target.getAttribute('aria-label')
+    if (!label) return
     active = target
-    tip.textContent = target.getAttribute('aria-label')
+    tip.textContent = label
     const host = target.closest('dialog') || document.fullscreenElement || document.body
     host.append(tip)
     const rect = target.getBoundingClientRect()
@@ -25,7 +28,7 @@ export function installHints() {
   document.addEventListener('pointerover', show)
   document.addEventListener('focusin', show)
   document.addEventListener('pointerout', (event) => {
-    if (active && !active.contains(event.relatedTarget)) hide()
+    if (active && (!active.isConnected || !active.contains(event.relatedTarget))) hide()
   })
   document.addEventListener('focusout', hide)
   document.addEventListener('pointerdown', hide)

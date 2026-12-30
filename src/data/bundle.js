@@ -2,7 +2,7 @@ import { songs } from './songs'
 import { formatLrc, parseLrc, validLyrics } from './lrc'
 import { editSongs, importSong, readLocalExportData, saveRestoredLocalTrack } from './local'
 import { createZipBlob, readZipEntries } from './zipArchive'
-import { isRecord, save } from '../persistence'
+import { createId, isRecord, save } from '../persistence'
 
 const MANIFEST_NAME = 'soundscape-bundle.json'
 const AUDIO_RE = /\.(mp3|flac|m4a|wav|ogg|aac|opus)$/i
@@ -556,6 +556,11 @@ export async function restoreBundleZip(
       }
 
       const audioEntry = item?.audioPath ? entries.get(item.audioPath) : null
+      if (!audioEntry) {
+        throw new Error(
+          '迁移包缺少曲目「' + (item?.title || item?.id || '未知曲目') + '」的音频文件',
+        )
+      }
 
       const audioBlob = await audioEntry.extractBlob(item.audioMime || mimeFromExt(item.audioPath))
       const sameFile = songs.find(
@@ -662,8 +667,7 @@ export async function restoreBundleZip(
               incoming.id !== 'favorites' &&
               !music.lists.some((p) => p.id === incoming.id)
                 ? incoming.id
-                : (crypto.randomUUID?.() ??
-                  Date.now().toString(36) + Math.random().toString(36).slice(2)),
+                : createId(),
             name,
             description:
               typeof incoming.description === 'string' ? incoming.description.trim() : '',

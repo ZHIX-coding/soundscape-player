@@ -53,11 +53,15 @@ export function openSpectrum(audio) {
   // A track change may update the store before the new stream has an audio track.
   if (audio.readyState < 2) {
     let reader
-    const connect = () => (reader = openSpectrum(audio))
+    let disposed = false
+    const connect = () => {
+      if (!disposed) reader = openSpectrum(audio)
+    }
     audio.addEventListener('playing', connect, { once: true })
     return {
       read: () => reader?.read(),
       dispose() {
+        disposed = true
         audio.removeEventListener('playing', connect)
         reader?.dispose()
       },

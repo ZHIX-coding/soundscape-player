@@ -1,3 +1,4 @@
+import { createId } from '../persistence'
 import { songs } from './songs'
 import { readLyrics, validLyrics } from './lrc'
 let opened
@@ -115,9 +116,7 @@ export async function importSong({ file, image, lrc, title, artist, embedded = {
   }
   const record = {
     importedAt: Date.now(),
-    id:
-      'local-' +
-      (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)),
+    id: createId('local-'),
     fileName: file.name,
     fileSize: file.size,
     title: title.trim(),
@@ -131,13 +130,13 @@ export async function importSong({ file, image, lrc, title, artist, embedded = {
     image: image || embedded.image,
     plainLyrics: lyrics.length ? '' : embedded.plainLyrics,
   }
-  const db = await database()
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction('tracks', 'readwrite')
-    tx.objectStore('tracks').add(record)
-    tx.oncomplete = resolve
-    tx.onabort = () => reject(new Error('本地空间不足或浏览器禁止保存，请检查存储设置。'))
-  })
+  await writeBatch(
+    ['tracks'],
+    (tx) => {
+      tx.objectStore('tracks').add(record)
+    },
+    '本地空间不足或浏览器禁止保存，请检查存储设置。',
+  )
   const song = materialize(record)
   songs.unshift(song)
   return song
@@ -181,17 +180,29 @@ export async function restoreEdits() {
   }
 }
 
-async function writeBatch(stores, write) {
+async function writeBatch(stores, write, message = '未能保存，请检查浏览器存储空间。') {
   const db = await database()
   await new Promise((resolve, reject) => {
+    let settled = false
+    const fail = (err) => {
+      if (settled) return
+      settled = true
+      reject(err instanceof Error ? err : new Error(message))
+    }
     const tx = db.transaction(stores, 'readwrite')
-    tx.oncomplete = resolve
-    tx.onabort = () => reject(new Error('未能保存，请检查浏览器存储空间。'))
+    tx.oncomplete = () => {
+      if (!settled) {
+        settled = true
+        resolve()
+      }
+    }
+    tx.onabort = () => fail(new Error(message))
+    tx.onerror = () => fail(new Error(message))
     try {
       write(tx)
     } catch (error) {
       tx.abort()
-      reject(error)
+      fail(error)
     }
   })
 }
@@ -267,10 +278,7 @@ export async function saveRestoredLocalTrack(input) {
   const record = {
     importedAt: Number.isFinite(input.importedAt) ? input.importedAt : Date.now(),
     id:
-      typeof input.id === 'string' && input.id.startsWith('local-')
-        ? input.id
-        : 'local-' +
-          (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)),
+      typeof input.id === 'string' && input.id.startsWith('local-') ? input.id : createId('local-'),
     fileName: String(input.fileName || file.name || title + '.mp3'),
     fileSize: file.size,
     title,
@@ -287,11 +295,18 @@ export async function saveRestoredLocalTrack(input) {
     image: validImage,
   }
   await writeBatch(['tracks'], (tx) => {
-    tx.objectStore('tracks').add(record)
+    tx.objectStore('tracks').put(record)
   })
   const materialized = materialize(record)
   const existingIdx = songs.findIndex((s) => s.id === record.id)
-  if (existingIdx >= 0) songs[existingIdx] = materialized
-  else songs.unshift(materialized)
+  if (existingIdx >= 0) {
+    const old = songs[existingIdx]
+    for (const url of new Set([old.audio, old.cover])) {
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
+    }
+    songs[existingIdx] = materialized
+  } else {
+    songs.unshift(materialized)
+  }
   return materialized
 }

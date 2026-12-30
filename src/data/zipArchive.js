@@ -1,3 +1,5 @@
+import { decodeText } from './lrc.js'
+
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8')
 
@@ -141,7 +143,11 @@ async function inflateRaw(compressed, limit) {
       },
     }),
   )
-  return new Uint8Array(await new Response(bounded).arrayBuffer())
+  try {
+    return new Uint8Array(await new Response(bounded).arrayBuffer())
+  } catch (err) {
+    throw new Error(err?.message === 'ZIP 解压大小异常' ? err.message : 'ZIP 压缩数据已损坏')
+  }
 }
 
 export async function readZipEntries(file) {
@@ -225,12 +231,7 @@ export async function readZipEntries(file) {
       method,
       extractBytes,
       async extractText() {
-        const out = await extractBytes()
-        try {
-          return new TextDecoder('utf-8', { fatal: true }).decode(out)
-        } catch {
-          return new TextDecoder('gb18030').decode(out)
-        }
+        return decodeText(await extractBytes())
       },
       async extractBlob(type = '') {
         const out = await extractBytes()

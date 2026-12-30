@@ -22,7 +22,7 @@ const timeline = useLyricTimeline()
 provide(lyricTimelineKey, timeline)
 const { lyrics: lines, firstVoice, gaps, gap, active, upcoming } = timeline
 const phase = computed(() => {
-  if (firstVoice.value == null) return song.value.plainLyrics ? 'text' : 'art'
+  if (firstVoice.value == null) return song.value?.plainLyrics ? 'text' : 'art'
   if (active.value === -1 && upcoming.value === null) return 'intro'
   if (gap.value?.end === Infinity) return 'outro'
   return gap.value ? 'break' : 'voice'
@@ -71,6 +71,7 @@ defineExpose({
 
 <template>
   <div
+    v-if="song"
     class="cinema"
     :class="{
       'cinema-reading': reading,
