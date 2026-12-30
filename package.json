@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint src",
+    "lint": "eslint src scripts/*.mjs vite.config.js eslint.config.js --max-warnings 0",
+    "test": "node scripts/run-checks.mjs",
+    "check": "npm run lint && npm run build && npm test && node scripts/check-release.mjs",
     "format": "prettier --write src",
     "test:browser": "node scripts/check-browser.mjs"
   },
@@ -19,9 +21,11 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.4",
     "@vitejs/plugin-vue": "^6.0.0",
     "eslint": "^9.0.0",
     "eslint-plugin-vue": "^10.0.0",
+    "globals": "^14.0.0",
     "playwright-core": "^1.65.0",
     "prettier": "^3.5.0",
     "vite": "^7.0.0"

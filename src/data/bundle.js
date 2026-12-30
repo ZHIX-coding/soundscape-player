@@ -10,6 +10,7 @@ const IMAGE_RE = /\.(png|jpe?g|webp)$/i
 
 function safeFilePart(text, fallback = 'track') {
   const cleaned = String(text || '')
+    // eslint-disable-next-line no-control-regex -- ZIP filenames must exclude all C0 controls.
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
     .replace(/\s+/g, ' ')
     .replace(/[. ]+$/g, '')

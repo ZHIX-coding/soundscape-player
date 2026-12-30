@@ -3,19 +3,21 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { validBackupEntry } from './src/backupSchema.js'
+import { isRecord, validBackupEntry } from './src/backupSchema.js'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
-const backupFile = path.join(rootDir, '.local-userdata.json')
+class InvalidBackup extends Error {}
 
-function localUserDataPlugin() {
+export function localUserDataPlugin(backupFile = path.join(rootDir, '.local-userdata.json')) {
   let pending = Promise.resolve()
   async function readBackup() {
     try {
       const parsed = JSON.parse(await fs.readFile(backupFile, 'utf8'))
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+      if (!isRecord(parsed)) throw new InvalidBackup()
+      return parsed
     } catch (error) {
-      if (error.code === 'ENOENT' || error instanceof SyntaxError) return {}
+      if (error.code === 'ENOENT') return {}
+      if (error instanceof SyntaxError) throw new InvalidBackup()
       throw error
     }
   }
@@ -58,8 +60,7 @@ function localUserDataPlugin() {
             chunks.push(chunk)
           }
           const data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-          if (!data || typeof data !== 'object' || Array.isArray(data))
-            return res.writeHead(400).end('{}')
+          if (!isRecord(data)) return res.writeHead(400).end('{}')
           if (!Object.entries(data).every(([key, value]) => validBackupEntry(key, value)))
             return res.writeHead(400).end('{}')
           const job = pending.then(() => writeBackup(data))
@@ -69,6 +70,10 @@ function localUserDataPlugin() {
           return
         }
       } catch (error) {
+        if (error instanceof InvalidBackup) {
+          res.writeHead(409).end('{"error":"invalid_backup"}')
+          return
+        }
         res.writeHead(error instanceof SyntaxError ? 400 : 500).end('{"ok":false}')
         return
       }

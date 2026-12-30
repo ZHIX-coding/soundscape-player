@@ -8,7 +8,7 @@ export const useFloatingBall = defineStore('floatingBall', () => {
   const skipConfirm = ref(read('pipSkipConfirm', false) === true)
   const anchorRect = ref(null)
 
-  const pipSupported =
+  const videoSupported =
     typeof window !== 'undefined' &&
     typeof document !== 'undefined' &&
     Boolean(document.pictureInPictureEnabled) &&
@@ -16,6 +16,11 @@ export const useFloatingBall = defineStore('floatingBall', () => {
     typeof HTMLCanvasElement.prototype.captureStream === 'function' &&
     typeof HTMLVideoElement !== 'undefined' &&
     typeof HTMLVideoElement.prototype.requestPictureInPicture === 'function'
+
+  const pipSupported =
+    videoSupported ||
+    (typeof window !== 'undefined' &&
+      typeof window.documentPictureInPicture?.requestWindow === 'function')
 
   let openPipHandler = null
   let closePipHandler = null

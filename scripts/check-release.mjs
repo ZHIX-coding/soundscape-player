@@ -37,11 +37,14 @@ for (const file of readdirSync('dist', { recursive: true })) {
 }
 const licenses = []
 for (const [path, record] of Object.entries(json('package-lock.json').packages)) {
-  if (!path || record.dev || !existsSync(path)) continue
+  if (!path || record.dev) continue
+  if (record.optional && !existsSync(path)) continue
+  assert(existsSync(join(path, 'package.json')), '缺少运行依赖 ' + path)
   const { name, version, license } = json(join(path, 'package.json'))
   assert.equal(version, record.version, name)
   const file = readdirSync(path).find((f) => /^(license|copying)(\.(txt|md))?$/i.test(f))
   licenses.push({
+    path,
     name,
     version,
     license: license || record.license,
@@ -79,6 +82,6 @@ console.log(
 )
 console.log(
   '需单独核对许可文件',
-  licenses.filter((l) => !l.file).map((l) => l.name),
+  licenses.filter((l) => !l.file).map((l) => l.name + '@' + l.version + ' (' + l.path + ')'),
 )
 console.log('清单 output/release-audit.json 仅验证文件和依赖声明，不证明素材授权。')

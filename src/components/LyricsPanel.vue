@@ -21,7 +21,7 @@ const cinema = computed(() => props.immersive)
 const lengths = computed(() =>
   lyrics.value.map((line) => {
     const width = [...line.text].reduce(
-      (sum, char) => sum + (/[^\u0000-\u00ff]/.test(char) ? 1 : 0.53),
+      (sum, char) => sum + (char.codePointAt(0) > 255 ? 1 : 0.53),
       0,
     )
     return width > 48 ? 'extended' : width > 32 ? 'long' : width > 20 ? 'medium' : 'short'

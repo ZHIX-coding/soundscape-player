@@ -18,7 +18,17 @@ npm run dev
 - 保留锁文件。只格式化改动的文件，例如 `npx prettier --write src/pages/Library.vue`。`npm run format` 会重写整个 src。
 - 提交前用 `git diff --check` 和 `git diff --cached` 检查范围。不要提交个人备份、密钥、浏览器数据、未经确认的媒体和自动化截图。文档配图单独选入 `screenshots/current/`。
 
-## 正式曲库回归
+## 提交前检查
+
+安装依赖和桌面 Chrome 后，在项目根目录运行 `npm run check`。它依次执行静态检查、生产构建、自动化测试和发行检查。完整测试包含两首歌的同步检查，预计需要数分钟。
+
+- `npm test` 自动发现 `scripts/check-*.mjs`，发行检查单独在构建后运行。
+- `npm test -- storage backup-api bundle` 只检查存储、备份接口和迁移包。名称取自脚本文件名，省去 `check-` 和 `.mjs`。
+- `npm test -- pip video-pip` 分别验证交互式悬浮窗和视频画中画。浏览器支持两者时，应用优先保留交互式小窗。
+
+测试入口会启动临时本地开发服务，禁用本机磁盘备份，并单独为固定素材启动测试服务。各项独立执行，结束时汇总失败项目并返回非零退出码。测试报告与截图保存在 `output/`，无需提交。
+
+## 手动检查生产构建
 
 需要已安装的桌面 Chrome。终端一在仓库根目录运行以下命令，保留预览服务。
 
@@ -49,7 +59,9 @@ node scripts/check-bundle.mjs
 | [reliability](scripts/check-reliability.mjs) | 连续插播与取消、失效歌单链接、曲库缺失后恢复收藏、删除播放中的本地歌曲、手动排序和刷新 |
 | [catalog](scripts/check-catalog.mjs)         | 内置曲库风格、组合搜索排序、清除条件、异常记录和断网缓存                               |
 | [storage](scripts/check-storage.mjs)         | 模拟存储容量不足、损坏记录隔离与备份校验                                               |
-| [pip](scripts/check-pip.mjs)                 | 无边框画中画悬浮窗、跨页保持、媒体会话切歌、权限拒绝恢复与轨道释放                     |
+| [backup-api](scripts/check-backup-api.mjs) | 临时目录内测试备份读写、损坏保护、并发合并和恢复 |
+| [pip](scripts/check-pip.mjs) | 交互式小窗、切歌、队列、歌词和关闭恢复 |
+| [video-pip](scripts/check-video-pip.mjs) | 高清画布画中画、跨页保持、媒体会话切歌、权限拒绝与媒体轨道释放 |
 | [release](scripts/check-release.mjs)         | 核对 dist 资源、依赖声明及本机文件隔离，运行前先构建                                   |
 | [artists](scripts/check-artists.mjs)         | 关注、搜索、返回位置、六种宽度                                                         |
 | [stage](scripts/check-stage.mjs)             | 前奏、人声切换、歌词浏览、横竖屏                                                       |

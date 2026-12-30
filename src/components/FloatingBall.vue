@@ -1,38 +1,75 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import '../floating-ball.css'
-import { coverPalette, fallbackPalette } from '../soundfield'
-import { time } from '../persistence'
+import { createPipCanvas } from '../pipCanvas'
 import { useAppearance } from '../stores/appearance'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  ChevronDown,
+  ChevronUp,
+  PictureInPicture2,
+  Volume2,
+  VolumeX,
+  ListOrdered,
+  AudioLines,
+  Heart,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+} from 'lucide-vue-next'
+import '../floating-ball.css'
+import floatingBallCss from '../pip-window.css?inline'
+import { useTimedLyrics, indexAt } from '../useLyricTimeline'
+import { installPlaybackShortcuts } from '../mediaControls'
+import { time } from '../persistence'
 import { useFloatingBall } from '../stores/floatingBall'
 import { useMusic, usePlayer } from '../stores/music'
-import { indexAt, useTimedLyrics } from '../useLyricTimeline'
 
-const CANVAS_W = 720
-const CANVAS_H = 270
-const FONT_STACK =
-  '"Inter", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif'
+const SVG_PATHS = {
+  play: 'M8 5v14l11-7z',
+  pause: 'M6 5h4v14H6zm8 0h4v14h-4z',
+  music: 'M12 3v12.2a4 4 0 1 0 2 3.5V7h5V3z',
+}
 
 const player = usePlayer()
 const music = useMusic()
-const appearance = useAppearance()
 const fb = useFloatingBall()
-const lyricLines = useTimedLyrics()
+const appearance = useAppearance()
 
 const confirmCardRef = ref(null)
+const pipLyricBox = ref(null)
+const pipQueueBox = ref(null)
+const activeTab = ref('playlist')
 const viewport = ref({
   w: typeof window !== 'undefined' ? window.innerWidth : 1280,
   h: typeof window !== 'undefined' ? window.innerHeight : 800,
 })
 
+const pipMount = ref(null)
+const pipExpanded = ref(false)
 let opening = false
-let unmounted = false
-let sessionToken = 0
-let pipVideo = null
-let pipTimer = null
-let systemReducedMotion = null
+let session = 0
+let pipWin = null
+let disposePipShortcuts = null
+let fallbackVideo = null
+let fallbackTimer = null
 
 const duration = computed(() => (Number.isFinite(player.duration) ? player.duration : 0))
+const progress = computed(() =>
+  duration.value > 0 ? Math.min(100, (player.position / duration.value) * 100) : 0,
+)
+const volumePercent = computed(() => Math.round(player.volume * 100))
+const isLiked = computed(() => Boolean(player.id && music.favorites.includes(player.id)))
+const lyricLines = useTimedLyrics()
+const activeLyricIndex = computed(() =>
+  fb.pipActive ? indexAt(lyricLines.value, player.position + 0.001) : -1,
+)
+const currentLyricText = computed(() => {
+  const line = lyricLines.value[activeLyricIndex.value]
+  return line && player.position <= (line.end ?? line.words?.at(-1)?.end ?? line.start + 8)
+    ? line.text
+    : ''
+})
 
 const confirmStyle = computed(() => {
   const rect = fb.anchorRect
@@ -58,94 +95,121 @@ const confirmStyle = computed(() => {
   }
 })
 
+function toggleFavorite() {
+  if (player.id) music.favorite(player.id)
+}
+
+function selectTab(tab) {
+  activeTab.value = tab
+}
+
 function onSkipConfirmChange(event) {
   fb.setSkipConfirm(event.target.checked)
 }
 
-function fitText(ctx, raw, maxWidth) {
-  const str = String(raw || '')
-  if (!str || maxWidth <= 0) return ''
-  if (ctx.measureText(str).width <= maxWidth) return str
-  const ellipsis = '…'
-  let lo = 0
-  let hi = str.length
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >>> 1
-    if (ctx.measureText(str.slice(0, mid) + ellipsis).width <= maxWidth) lo = mid
-    else hi = mid - 1
-  }
-  return lo > 0 ? str.slice(0, lo) + ellipsis : ellipsis
+const browsing = ref(false)
+const previewTime = ref(null)
+function previewSeek(event) {
+  const box = event.currentTarget.getBoundingClientRect()
+  previewTime.value = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
+}
+function centerCurrentRow(container, smooth = false) {
+  if (!container) return
+  const active = container.querySelector('.is-current')
+  if (!active) return
+  const row = active.getBoundingClientRect()
+  const delta =
+    row.top - container.getBoundingClientRect().top + (row.height - container.clientHeight) / 2
+  container.scrollBy({
+    top: delta,
+    behavior:
+      smooth && !pipWin?.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'smooth'
+        : 'instant',
+  })
 }
 
-function drawRoundedBar(ctx, x, y, w, h, r) {
-  if (w <= 0) return
-  const radius = Math.min(r, h / 2, w / 2)
-  ctx.beginPath()
-  if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(x, y, w, h, radius)
-  } else {
-    ctx.rect(x, y, w, h)
-  }
-  ctx.fill()
+async function followCurrent(smooth = true) {
+  browsing.value = false
+  await nextTick()
+  centerCurrentRow(activeTab.value === 'lyrics' ? pipLyricBox.value : pipQueueBox.value, smooth)
 }
+function seekLine(line) {
+  player.seek(line.start)
+  followCurrent()
+}
+watch([activeTab, pipExpanded, () => player.id], () => followCurrent(false), { flush: 'post' })
+watch(
+  activeLyricIndex,
+  () => {
+    if (pipExpanded.value && activeTab.value === 'lyrics' && !browsing.value)
+      centerCurrentRow(pipLyricBox.value, true)
+  },
+  { flush: 'post' },
+)
 
-function drawKaraokeLine(ctx, line, at, x, y, maxWidth) {
-  const full = fitText(ctx, line.text, maxWidth)
-  if (!Array.isArray(line.words) || !line.words.length || full !== line.text) {
-    ctx.fillStyle = '#fffaf3'
-    ctx.fillText(full, x, y)
-    return
-  }
-
-  let sungWidth = 0
-  for (let i = 0; i < line.words.length; i++) {
-    const word = line.words[i]
-    const wWidth = ctx.measureText(word.text).width
-    const end = word.end ?? line.words[i + 1]?.start ?? line.end ?? word.start + 0.45
-    if (at >= end) {
-      sungWidth += wWidth
-    } else if (at > word.start) {
-      const span = Math.max(0.05, end - word.start)
-      sungWidth += wWidth * Math.min(1, Math.max(0, (at - word.start) / span))
-      break
-    } else {
-      break
+watch(
+  () => player.song?.title,
+  (title) => {
+    if (pipWin && !pipWin.closed) {
+      pipWin.document.title = (title ? `${title} · ` : '') + '声境悬浮窗'
     }
-  }
-
-  ctx.fillStyle = 'rgba(255, 250, 243, 0.42)'
-  ctx.fillText(full, x, y)
-
-  if (sungWidth > 0) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(x, y - 28, Math.min(maxWidth, sungWidth), 40)
-    ctx.clip()
-    ctx.fillStyle = '#fffaf3'
-    ctx.fillText(full, x, y)
-    ctx.restore()
-  }
-}
+  },
+)
 
 function cleanupPip() {
-  sessionToken++
-  if (pipTimer) {
-    clearInterval(pipTimer)
-    pipTimer = null
+  session++
+  if (disposePipShortcuts) {
+    disposePipShortcuts()
+    disposePipShortcuts = null
   }
-  if (pipVideo) {
-    const video = pipVideo
-    pipVideo = null
-    video.removeEventListener('leavepictureinpicture', cleanupPip)
-    video.onplay = null
-    video.onpause = null
-    if (typeof document !== 'undefined' && document.pictureInPictureElement === video) {
+  pipWin?.removeEventListener('resize', recenterDrawer)
+  pipWin?.removeEventListener('pagehide', cleanupPip)
+  previewTime.value = null
+  pipMount.value = null
+  pipExpanded.value = false
+  if (pipWin && !pipWin.closed) {
+    try {
+      pipWin.close()
+    } catch {
+      // Ignore already-closing window errors.
+    }
+  }
+  pipWin = null
+  if (fallbackTimer) {
+    clearInterval(fallbackTimer)
+    fallbackTimer = null
+  }
+  if (fallbackVideo) {
+    if (document.pictureInPictureElement === fallbackVideo) {
       document.exitPictureInPicture().catch(() => {})
     }
-    video.srcObject?.getTracks().forEach((track) => track.stop())
-    video.srcObject = null
+    fallbackVideo.removeEventListener('leavepictureinpicture', cleanupPip)
+    fallbackVideo.srcObject?.getTracks().forEach((track) => track.stop())
+    fallbackVideo.srcObject = null
+    fallbackVideo = null
   }
   fb.pipActive = false
+}
+
+async function openFallbackVideoPip(token) {
+  const { canvas, drawFrame } = createPipCanvas(player, lyricLines, appearance)
+  const video = document.createElement('video')
+  fallbackVideo = video
+  video.muted = true
+  video.playsInline = true
+  video.srcObject = canvas.captureStream(20)
+  fallbackTimer = setInterval(drawFrame, 50)
+  await video.play()
+  if (session !== token) return
+  await video.requestPictureInPicture()
+  if (session !== token) {
+    if (document.pictureInPictureElement === video) await document.exitPictureInPicture()
+    return
+  }
+  video.addEventListener('leavepictureinpicture', cleanupPip, { once: true })
+  fb.pipActive = true
+  fb.confirmingPip = false
 }
 
 async function confirmOpenPip() {
@@ -153,296 +217,72 @@ async function confirmOpenPip() {
     cleanupPip()
     return
   }
-  if (opening || !fb.pipSupported) {
-    if (!fb.pipSupported) music.notify('当前浏览器环境暂不支持画中画悬浮窗')
-    return
-  }
+  if (opening) return
   opening = true
-  const token = ++sessionToken
-
-  let localTimer = null
-  let localStream = null
-  let localVideo = null
-
+  const token = ++session
   try {
-    const canvas = document.createElement('canvas')
-    canvas.width = CANVAS_W
-    canvas.height = CANVAS_H
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('Canvas unavailable')
+    if (typeof window.documentPictureInPicture?.requestWindow === 'function') {
+      const win = await window.documentPictureInPicture.requestWindow({
+        width: 348,
+        height: 132,
+      })
+      if (session !== token) return win.close()
+      pipWin = win
+      win.document.documentElement.lang = 'zh-CN'
+      win.document.title = (player.song?.title ? `${player.song.title} · ` : '') + '声境悬浮窗'
+      win.document.body.className = 'fpip-body'
 
-    let coverImg = null
-    let coverSrc = ''
-    let coverLoaded = false
-    let palette = fallbackPalette
-    let angle = 0
-    let lastTick = performance.now()
-    let lastSignature = ''
+      const styleEl = win.document.createElement('style')
+      styleEl.textContent = floatingBallCss
+      win.document.head.appendChild(styleEl)
 
-    function loadCover(src) {
-      if (src === coverSrc) return
-      coverSrc = src
-      coverImg = null
-      coverLoaded = false
-      palette = fallbackPalette
-      if (!src) {
-        lastSignature = ''
-        return
-      }
-      const img = new Image()
-      if (!src.startsWith('blob:') && !src.startsWith('data:')) {
-        img.crossOrigin = 'anonymous'
-      }
-      img.onload = () => {
-        if (coverSrc !== src) return
-        coverImg = img
-        coverLoaded = true
-        palette = coverPalette(img)
-        lastSignature = ''
-      }
-      img.onerror = () => {
-        if (coverSrc !== src) return
-        coverImg = null
-        coverLoaded = false
-        palette = fallbackPalette
-        lastSignature = ''
-      }
-      img.src = src
-    }
+      const mountEl = win.document.createElement('div')
+      win.document.body.appendChild(mountEl)
+      pipMount.value = mountEl
+      pipExpanded.value = false
+      disposePipShortcuts = installPlaybackShortcuts({
+        player,
+        music,
+        helpOpen: ref(false),
+        targetWindow: win,
+      })
 
-    function resolveLyrics(at) {
-      const lines = lyricLines.value
-      if (!lines.length) {
-        const sub = player.song?.vocal === false ? '纯音乐 · 无歌词' : '当前曲目暂无同步歌词'
-        return { activeLine: null, primary: sub, secondary: '', singing: false }
-      }
-      const idx = indexAt(lines, at + 0.001)
-      if (idx < 0) {
-        return {
-          activeLine: null,
-          primary: lines[0]?.text || '前奏',
-          secondary: '即将进入人声',
-          singing: false,
-        }
-      }
-      const line = lines[idx]
-      const release = line.end ?? line.words?.at(-1)?.end ?? lines[idx + 1]?.start ?? Infinity
-      const nextText = line.captions?.[0] || lines[idx + 1]?.text || ''
-      if (at > release + 0.8 && lines[idx + 1] && lines[idx + 1].start - at > 2.5) {
-        return {
-          activeLine: null,
-          primary: lines[idx + 1].text,
-          secondary: '间奏',
-          singing: false,
-        }
-      }
-      return {
-        activeLine: line,
-        primary: line.text,
-        secondary: nextText,
-        singing: true,
-      }
-    }
-
-    function drawFrame(force = false) {
-      const now = performance.now()
-      const dt = Math.min(0.25, Math.max(0, (now - lastTick) / 1000))
-      lastTick = now
-
-      const song = player.song
-      loadCover(song?.cover || '')
-
-      const reduce = appearance.reduceMotion || Boolean(systemReducedMotion?.matches)
-      if (player.playing && !reduce) {
-        angle = (angle + dt * ((Math.PI * 2) / 20)) % (Math.PI * 2)
-      }
-
-      const at = Math.max(0, Number(player.mediaTime()) || 0)
-      const total = duration.value
-      const ratio = total > 0 ? Math.min(1, at / total) : 0
-      const lyricInfo = resolveLyrics(at)
-
-      const sig = `${song?.id}|${coverLoaded}|${player.playing}|${Math.floor(at * 10)}|${lyricInfo.primary}|${lyricInfo.secondary}|${total}`
-      if (!force && !player.playing && sig === lastSignature) return
-      lastSignature = sig
-
-      // 1. Rich album-tinted Soundscape stage backdrop (no harsh glare, borderless look)
-      ctx.fillStyle = '#14151a'
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
-
-      const gradA = ctx.createRadialGradient(110, 120, 16, 140, 135, 420)
-      gradA.addColorStop(0, palette[0])
-      gradA.addColorStop(1, 'rgba(20, 21, 26, 0)')
-      ctx.save()
-      ctx.globalAlpha = 0.42
-      ctx.fillStyle = gradA
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
-
-      const gradB = ctx.createRadialGradient(610, 45, 20, 560, 90, 440)
-      gradB.addColorStop(0, palette[1] || palette[0])
-      gradB.addColorStop(1, 'rgba(20, 21, 26, 0)')
-      ctx.globalAlpha = 0.3
-      ctx.fillStyle = gradB
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
-      ctx.restore()
-
-      // 2. Signature white-rimmed spinning circular record on the left
-      const cx = 110
-      const cy = 135
-      const r = 74
-
-      ctx.save()
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.46)'
-      ctx.shadowBlur = 24
-      ctx.shadowOffsetY = 8
-      ctx.beginPath()
-      ctx.arc(cx, cy, r, 0, Math.PI * 2)
-      ctx.fillStyle = '#1f2128'
-      ctx.fill()
-      ctx.restore()
-
-      ctx.save()
-      ctx.beginPath()
-      ctx.arc(cx, cy, r, 0, Math.PI * 2)
-      ctx.closePath()
-      ctx.clip()
-      ctx.translate(cx, cy)
-      ctx.rotate(angle)
-      if (coverImg) {
-        const scale = Math.max((r * 2) / coverImg.naturalWidth, (r * 2) / coverImg.naturalHeight)
-        const dw = coverImg.naturalWidth * scale
-        const dh = coverImg.naturalHeight * scale
-        ctx.drawImage(coverImg, -dw / 2, -dh / 2, dw, dh)
-      } else {
-        const discGrad = ctx.createLinearGradient(-r, -r, r, r)
-        discGrad.addColorStop(0, '#2f323d')
-        discGrad.addColorStop(1, '#1b1d24')
-        ctx.fillStyle = discGrad
-        ctx.fillRect(-r, -r, r * 2, r * 2)
-      }
-      ctx.restore()
-
-      // Subtle center spindle & outer white ring
-      ctx.save()
-      ctx.beginPath()
-      ctx.arc(cx, cy, 12, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(20, 21, 26, 0.72)'
-      ctx.fill()
-      ctx.beginPath()
-      ctx.arc(cx, cy, 4.2, 0, Math.PI * 2)
-      ctx.fillStyle = '#fffaf3'
-      ctx.fill()
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)'
-      ctx.lineWidth = 4
-      ctx.beginPath()
-      ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
-
-      // 3. Typography & Synchronized Lyrics on the right
-      const textX = 214
-      const maxTextW = CANVAS_W - textX - 34
-      ctx.textBaseline = 'alphabetic'
-      ctx.textAlign = 'left'
-
-      ctx.fillStyle = '#fffaf3'
-      ctx.font = `700 27px ${FONT_STACK}`
-      ctx.fillText(fitText(ctx, song?.title || '暂无曲目', maxTextW), textX, 66)
-
-      ctx.fillStyle = 'rgba(255, 250, 243, 0.64)'
-      ctx.font = `500 17px ${FONT_STACK}`
-      ctx.fillText(fitText(ctx, song?.artist || '声境 · Soundscape', maxTextW), textX, 95)
-
-      ctx.font = `${lyricInfo.singing ? 650 : 550} 22px ${FONT_STACK}`
-      if (lyricInfo.singing && lyricInfo.activeLine) {
-        drawKaraokeLine(ctx, lyricInfo.activeLine, at, textX, 146, maxTextW)
-      } else {
-        ctx.fillStyle = 'rgba(255, 250, 243, 0.78)'
-        ctx.fillText(fitText(ctx, lyricInfo.primary, maxTextW), textX, 146)
-      }
-
-      if (lyricInfo.secondary) {
-        ctx.fillStyle = 'rgba(255, 250, 243, 0.46)'
-        ctx.font = `500 16px ${FONT_STACK}`
-        ctx.fillText(fitText(ctx, lyricInfo.secondary, maxTextW), textX, 178)
-      }
-
-      // 4. Sleek Progress Rail & Timestamps
-      const timeLabel = `${time(at)} / ${time(total)}`
-      ctx.font = `500 14px ${FONT_STACK}`
-      ctx.fillStyle = 'rgba(255, 250, 243, 0.58)'
-      const timeW = ctx.measureText(timeLabel).width
-      ctx.fillText(timeLabel, textX + maxTextW - timeW, 226)
-
-      const barW = Math.max(80, maxTextW - timeW - 18)
-      const barY = 218
-      const barH = 5
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
-      drawRoundedBar(ctx, textX, barY, barW, barH, 99)
-
-      const fillW = barW * ratio
-      if (fillW > 0) {
-        ctx.fillStyle = '#fffaf3'
-        drawRoundedBar(ctx, textX, barY, Math.max(barH, fillW), barH, 99)
-      }
-
-      ctx.beginPath()
-      ctx.arc(textX + fillW, barY + barH / 2, 5.2, 0, Math.PI * 2)
-      ctx.fillStyle = '#fffaf3'
-      ctx.fill()
-    }
-
-    drawFrame(true)
-    localTimer = setInterval(() => drawFrame(false), 50)
-    localStream = canvas.captureStream(20)
-    localVideo = document.createElement('video')
-    localVideo.muted = true
-    localVideo.playsInline = true
-    localVideo.srcObject = localStream
-
-    await localVideo.play()
-    if (unmounted || token !== sessionToken) {
-      clearInterval(localTimer)
-      localStream.getTracks().forEach((track) => track.stop())
-      localVideo.srcObject = null
+      win.addEventListener('resize', recenterDrawer)
+      win.addEventListener('pagehide', cleanupPip, { once: true })
+      fb.pipActive = true
+      fb.confirmingPip = false
       return
     }
-
-    await localVideo.requestPictureInPicture()
-    if (unmounted || token !== sessionToken) {
-      clearInterval(localTimer)
-      if (document.pictureInPictureElement === localVideo) {
-        document.exitPictureInPicture().catch(() => {})
-      }
-      localStream.getTracks().forEach((track) => track.stop())
-      localVideo.srcObject = null
+    if (document.pictureInPictureEnabled) {
+      await openFallbackVideoPip(token)
       return
     }
-
-    pipTimer = localTimer
-    pipVideo = localVideo
-    localVideo.addEventListener('leavepictureinpicture', cleanupPip, { once: true })
-    fb.pipActive = true
-    fb.confirmingPip = false
+    music.notify('当前浏览器环境暂不支持系统级置顶小窗')
   } catch (err) {
-    if (localTimer) clearInterval(localTimer)
-    if (localStream) localStream.getTracks().forEach((track) => track.stop())
-    if (localVideo) {
-      if (typeof document !== 'undefined' && document.pictureInPictureElement === localVideo) {
-        document.exitPictureInPicture().catch(() => {})
-      }
-      localVideo.srcObject = null
-    }
+    if (session !== token) return
     cleanupPip()
     fb.confirmingPip = false
     music.notify(
       err?.name === 'NotAllowedError'
         ? '浏览器未允许开启画中画，请检查网站权限'
-        : '未能开启桌面置顶悬浮窗，请重试',
+        : '未能开启桌面置顶小窗，请重试',
     )
   } finally {
     opening = false
+  }
+}
+
+function recenterDrawer() {
+  if (pipExpanded.value && !browsing.value) followCurrent(false)
+}
+function togglePipDrawer() {
+  pipExpanded.value = !pipExpanded.value
+  if (pipWin && !pipWin.closed) {
+    try {
+      pipWin.resizeTo(pipExpanded.value ? 356 : 348, pipExpanded.value ? 456 : 132)
+    } catch {
+      // Ignore if browser restricts programmatic resize.
+    }
   }
 }
 
@@ -453,7 +293,7 @@ function onWindowResize() {
 function onDocumentPointerDown(event) {
   if (!fb.confirmingPip) return
   if (confirmCardRef.value?.contains(event.target)) return
-  if (event.target?.closest?.('[data-pip-toggle]')) return
+  if (event.target.closest?.('[data-pip-toggle]')) return
   fb.confirmingPip = false
 }
 
@@ -464,8 +304,6 @@ function onDocumentKeydown(event) {
 }
 
 onMounted(() => {
-  unmounted = false
-  systemReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)') || null
   fb.registerPipHandlers({ open: confirmOpenPip, close: cleanupPip })
   window.addEventListener('resize', onWindowResize)
   document.addEventListener('pointerdown', onDocumentPointerDown)
@@ -473,7 +311,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  unmounted = true
   cleanupPip()
   fb.registerPipHandlers({})
   window.removeEventListener('resize', onWindowResize)
@@ -483,6 +320,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <!-- Confirmation Popover Anchored Above Status Bar Button -->
   <div
     v-if="fb.confirmingPip && !fb.pipActive"
     ref="confirmCardRef"
@@ -493,7 +331,7 @@ onBeforeUnmount(() => {
   >
     <strong class="fpip-confirm-title">悬浮在所有应用最上层？</strong>
     <p class="fpip-confirm-desc">
-      确定后将弹出无边框旋转唱片画中画，切换到其他软件或最小化浏览器时仍会置顶显示。
+      确定后将弹出独立旋转唱片悬浮窗，切换到其他软件或最小化浏览器时仍会置顶显示。
     </p>
     <div class="fpip-confirm-foot">
       <label class="fpip-remember">
@@ -520,4 +358,264 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </div>
+
+  <!-- Always-On-Top Desktop Floating Window (Document Picture-in-Picture) -->
+  <Teleport v-if="pipMount" :to="pipMount">
+    <div
+      class="fpip-shell"
+      :class="{ expanded: pipExpanded }"
+      @keydown.esc="pipExpanded && togglePipDrawer()"
+    >
+      <div class="fpip-top">
+        <div class="fball-disc-wrap">
+          <button
+            type="button"
+            class="fball-disc"
+            :class="{ 'is-playing': player.playing }"
+            :aria-label="player.playing ? '暂停' : '播放'"
+            :disabled="!player.song"
+            @click="player.toggle"
+          >
+            <img v-if="player.song?.cover" class="fball-cover" :src="player.song.cover" alt="" />
+            <span v-else class="fball-cover-fallback" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path :d="SVG_PATHS.music" /></svg>
+            </span>
+            <span class="fball-disc-overlay" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path :d="player.playing ? SVG_PATHS.pause : SVG_PATHS.play" />
+              </svg>
+            </span>
+          </button>
+          <button
+            type="button"
+            class="fball-sub"
+            :class="{ 'is-active': pipExpanded }"
+            :aria-label="pipExpanded ? '收起列表与歌词' : '展开列表与歌词'"
+            :aria-expanded="pipExpanded"
+            @click="togglePipDrawer"
+          >
+            <ChevronUp v-if="pipExpanded" />
+            <ChevronDown v-else />
+          </button>
+        </div>
+
+        <div class="fpip-main">
+          <div class="fpip-head-row">
+            <div class="fpip-song-meta">
+              <strong class="fpip-song-title" :title="player.song?.title">
+                {{ player.song?.title || '暂无曲目' }}
+              </strong>
+              <span
+                v-if="player.song?.artist && currentLyricText"
+                class="fpip-song-artist"
+                :title="player.song.artist"
+              >
+                {{ player.song.artist }}
+              </span>
+            </div>
+            <button type="button" class="fpip-recall-btn" aria-label="收回小窗" @click="cleanupPip">
+              <PictureInPicture2 aria-hidden="true" />
+            </button>
+          </div>
+          <p
+            class="fpip-lyric-line"
+            :title="currentLyricText || player.song?.artist"
+            :class="{ 'is-singing': Boolean(currentLyricText) }"
+          >
+            {{ currentLyricText || player.song?.artist || '声境 · 桌面置顶悬浮窗' }}
+          </p>
+          <div class="fpip-bar-row">
+            <div class="fpip-mini-btns">
+              <button
+                type="button"
+                class="fpip-mini-btn"
+                aria-label="上一首"
+                :disabled="!player.song"
+                @click="player.step(-1)"
+              >
+                <SkipBack aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="fpip-mini-play"
+                :aria-label="player.playing ? '暂停' : '播放'"
+                :disabled="!player.song"
+                @click="player.toggle"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path :d="player.playing ? SVG_PATHS.pause : SVG_PATHS.play" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="fpip-mini-btn"
+                aria-label="下一首"
+                :disabled="!player.song"
+                @click="player.step(1)"
+              >
+                <SkipForward aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="fpip-mini-btn"
+                :class="{ 'is-liked': isLiked }"
+                :aria-label="isLiked ? '取消喜欢' : '喜欢'"
+                :disabled="!player.song"
+                @click="toggleFavorite"
+              >
+                <Heart :fill="isLiked ? 'currentColor' : 'none'" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="fpip-mini-btn"
+                :aria-label="player.mode"
+                @click="player.cycleMode"
+              >
+                <Shuffle v-if="player.mode === '随机播放'" aria-hidden="true" />
+                <Repeat1 v-else-if="player.mode === '单曲循环'" aria-hidden="true" />
+                <ListOrdered v-else-if="player.mode === '顺序播放'" />
+                <Repeat v-else aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fpip-timeline">
+        <span>{{ time(player.position) }}</span>
+        <div
+          class="fpip-seek"
+          :style="{ '--pip-progress': progress + '%' }"
+          @pointermove="previewSeek"
+          @pointerleave="previewTime = null"
+          @pointercancel="previewTime = null"
+        >
+          <output
+            v-if="previewTime !== null && duration"
+            :style="{ left: previewTime * 100 + '%' }"
+          >
+            {{ time(duration * previewTime) }}
+          </output>
+          <div class="fpip-seek-rail" aria-hidden="true">
+            <span class="fpip-seek-fill"></span>
+            <span class="fpip-seek-thumb"></span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            :max="duration"
+            step="0.1"
+            :value="Math.min(duration, player.position)"
+            :disabled="!duration"
+            aria-label="置顶窗播放进度"
+            @input="player.seek($event.target.value)"
+            @change="followCurrent()"
+          />
+        </div>
+
+        <span>{{ time(duration) }}</span>
+      </div>
+      <div v-if="pipExpanded" class="fpip-drawer">
+        <div class="fpip-tools">
+          <div class="fball-volume">
+            <button
+              type="button"
+              :aria-label="player.volume ? '静音' : '恢复音量'"
+              @click="player.toggleMute"
+            >
+              <Volume2 v-if="player.volume" />
+              <VolumeX v-else />
+            </button>
+            <input
+              v-model.number="player.volume"
+              class="fball-range"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              aria-label="置顶窗音量调节"
+            />
+            <span class="fball-volume-val">{{ volumePercent }}%</span>
+          </div>
+
+          <div class="fball-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'playlist'"
+              :class="{ 'is-active': activeTab === 'playlist' }"
+              @click="selectTab('playlist')"
+            >
+              播放列表
+              <small>{{ player.queuedTracks.length }}</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'lyrics'"
+              :class="{ 'is-active': activeTab === 'lyrics' }"
+              @click="selectTab('lyrics')"
+            >
+              歌词
+            </button>
+          </div>
+        </div>
+        <div v-if="activeTab === 'playlist'" ref="pipQueueBox" class="fball-list">
+          <template v-if="player.queuedTracks.length">
+            <button
+              v-for="track in player.queuedTracks"
+              :key="track.id"
+              v-memo="[track, track.id === player.id]"
+              type="button"
+              class="fball-list-row"
+              :class="{ 'is-current': track.id === player.id }"
+              @click="player.select(track.id)"
+            >
+              <img :src="track.cover" alt="" loading="lazy" decoding="async" />
+              <span class="fball-row-title" :title="track.title">{{ track.title }}</span>
+              <small class="fball-row-artist" :title="track.artist">{{ track.artist }}</small>
+              <AudioLines v-if="track.id === player.id" aria-label="当前曲目" />
+            </button>
+          </template>
+          <p v-else class="fball-list-empty">播放队列为空</p>
+        </div>
+
+        <div
+          v-else
+          ref="pipLyricBox"
+          class="fball-list fball-lyric-list"
+          :class="{ browsing }"
+          @wheel.passive="browsing = true"
+          @touchmove.passive="browsing = true"
+          @keydown.page-down="browsing = true"
+          @keydown.page-up="browsing = true"
+          @pointerdown.self="browsing = true"
+        >
+          <template v-if="lyricLines.length">
+            <button
+              v-for="(line, idx) in lyricLines"
+              :key="idx"
+              v-memo="[line, idx === activeLyricIndex]"
+              type="button"
+              class="fball-list-row"
+              :class="{ 'is-current': idx === activeLyricIndex }"
+              :data-time="time(line.start)"
+              @click="seekLine(line)"
+            >
+              <span>{{ line.text }}</span>
+              <small v-for="caption in line.captions" :key="caption">{{ caption }}</small>
+            </button>
+          </template>
+          <p v-else class="fball-list-empty">当前曲目暂无同步歌词</p>
+        </div>
+        <button
+          v-if="browsing && activeTab === 'lyrics' && activeLyricIndex >= 0"
+          class="pip-follow"
+          @click="followCurrent()"
+        >
+          回到当前句
+        </button>
+      </div>
+    </div>
+  </Teleport>
 </template>
