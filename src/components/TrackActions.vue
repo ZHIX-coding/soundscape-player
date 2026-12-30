@@ -5,7 +5,8 @@ import { playerFromQueue } from '../browseOrigin'
 import { Maximize2, SkipForward, Check, Heart, ListPlus, Plus, Trash2 } from 'lucide-vue-next'
 import { useMusic, usePlayer } from '../stores/music'
 import SongEditor from './SongEditor.vue'
-import { Pencil } from 'lucide-vue-next'
+import { albumLink } from '../data/releases'
+import { Pencil, Disc3 } from 'lucide-vue-next'
 import Modal from './Modal.vue'
 import PlaylistForm from './PlaylistForm.vue'
 
@@ -17,6 +18,10 @@ const props = defineProps({
 const emit = defineEmits(['close', 'remove'])
 const route = useRoute(),
   router = useRouter()
+function openAlbum() {
+  emit('close')
+  router.push(albumLink(props.song))
+}
 function expand() {
   if (props.playInContext) props.playInContext(props.song.id)
   else if (player.id !== props.song.id) player.select(props.song.id)
@@ -90,6 +95,10 @@ function remove() {
     <button v-if="route.path !== '/player'" class="menu-item" @click="expand">
       <Maximize2 />
       进入播放页
+    </button>
+    <button v-if="song.album && route.name !== 'album'" class="menu-item" @click="openAlbum">
+      <Disc3 />
+      查看专辑
     </button>
     <button class="menu-item" @click="editing = true">
       <Pencil />

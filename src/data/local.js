@@ -1,19 +1,28 @@
 import { songs } from './songs'
-import { readLyrics } from './lrc'
+import { readLyrics, validLyrics } from './lrc'
 let opened
 function database() {
   if (!opened)
     opened = new Promise((resolve, reject) => {
+      let blocked = false
       const request = indexedDB.open('soundscape-media', 2)
       request.onupgradeneeded = () => {
         for (const store of ['tracks', 'edits'])
           if (!request.result.objectStoreNames.contains(store))
             request.result.createObjectStore(store, { keyPath: 'id' })
       }
-      request.onblocked = () => reject(new Error('请关闭其他旧版播放器标签页，再刷新页面。'))
+      request.onblocked = () => {
+        blocked = true
+        reject(new Error('请关闭其他旧版播放器标签页，再刷新页面。'))
+      }
       request.onsuccess = () => {
         const db = request.result
+        if (blocked) return db.close()
+        db.onclose = () => {
+          opened = undefined
+        }
         db.onversionchange = () => {
+          db.onclose = null
           db.close()
           opened = undefined
         }
@@ -30,22 +39,37 @@ function materialize(record) {
   const { file, image, ...meta } = record
   return {
     ...meta,
+    lyrics: validLyrics(meta.lyrics) ? meta.lyrics : [],
     fileName: file.name ?? meta.fileName,
     fileSize: file.size,
     audio: URL.createObjectURL(file),
-    cover: image ? URL.createObjectURL(image) : import.meta.env.BASE_URL + 'media/afterglow.webp',
+    cover:
+      image instanceof Blob
+        ? URL.createObjectURL(image)
+        : import.meta.env.BASE_URL + 'media/afterglow.webp',
   }
 }
-export async function restoreImports() {
-  const db = await database()
-  const records = await new Promise((resolve, reject) => {
-    const req = db.transaction('tracks').objectStore('tracks').getAll()
+function readAll(db, store) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(store).objectStore(store).getAll()
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
   })
-  for (const record of records)
-    if (record.file instanceof Blob && !songs.some((s) => s.id === record.id))
-      songs.push(materialize(record))
+}
+export async function restoreImports() {
+  const records = await readAll(await database(), 'tracks')
+  const ids = new Set(songs.map((s) => s.id))
+  for (const record of records) {
+    if (
+      !(record.file instanceof Blob) ||
+      typeof record.id !== 'string' ||
+      !record.id.startsWith('local-') ||
+      ids.has(record.id)
+    )
+      continue
+    songs.push(materialize(record))
+    ids.add(record.id)
+  }
 }
 async function audioDuration(file) {
   const audio = new Audio(),
@@ -149,12 +173,12 @@ function applyEdit(id, patch) {
 
 export async function restoreEdits() {
   const db = await database()
-  const patches = await new Promise((resolve, reject) => {
-    const req = db.transaction('edits').objectStore('edits').getAll()
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-  for (const patch of patches) applyEdit(patch.id, patch)
+  const patches = await readAll(db, 'edits')
+  for (const patch of patches) {
+    const image = patch.image instanceof Blob ? patch.image : null
+    const lyrics = validLyrics(patch.lyrics) ? patch.lyrics : null
+    if (image || lyrics) applyEdit(patch.id, { ...patch, image, lyrics })
+  }
 }
 
 async function writeBatch(stores, write) {
@@ -208,16 +232,7 @@ export async function deleteImports(ids, player) {
 
 export async function readLocalExportData() {
   const db = await database()
-  const [records, patches] = await Promise.all(
-    ['tracks', 'edits'].map(
-      (name) =>
-        new Promise((resolve, reject) => {
-          const req = db.transaction(name).objectStore(name).getAll()
-          req.onsuccess = () => resolve(req.result)
-          req.onerror = () => reject(req.error)
-        }),
-    ),
-  )
+  const [records, patches] = await Promise.all([readAll(db, 'tracks'), readAll(db, 'edits')])
   const patchMap = new Map(patches.map((item) => [item.id, item]))
   const localTracks = records
     .filter((record) => record?.file instanceof Blob)

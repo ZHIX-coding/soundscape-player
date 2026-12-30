@@ -29,10 +29,13 @@ try {
   const choose = (group, i) =>
     click('.view-options fieldset:nth-child(' + group + ') .view-grid button:nth-child(' + i + ')')
   await p.locator('.art-line.now').waitFor()
+  await p.waitForFunction(() => window.track?.readyState >= 1 && !window.track.seeking)
   await p.evaluate(() => {
     window.track.currentTime = 57.61
   })
-  await p.waitForTimeout(350)
+  await p.waitForFunction(
+    () => !window.track.seeking && Math.abs(window.track.currentTime - 57.61) < 0.01,
+  )
   const text = () =>
     p.locator('.now-playing .art-line.now:not(.lyric-shot-leave-active)').textContent()
   const original = await text()

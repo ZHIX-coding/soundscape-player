@@ -12,6 +12,45 @@ const props = defineProps({
 const emit = defineEmits(['play', 'more'])
 
 const appearance = useAppearance()
+// Each moving strip clips its children. Preload just beyond both ends of its visible area.
+const loaders = new Map()
+function loadCover(img) {
+  img.src = img.dataset.cover
+  delete img.dataset.cover
+}
+const vCover = {
+  mounted(img, { value }) {
+    img.dataset.cover = value
+    if (!window.IntersectionObserver) return loadCover(img)
+    const row = img.closest('.home-marquee-row')
+    if (!loaders.has(row)) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const { target, isIntersecting, boundingClientRect } of entries) {
+            if (!isIntersecting || !target.dataset.cover) continue
+            if (boundingClientRect.right < 0 || boundingClientRect.left > window.innerWidth)
+              target.fetchPriority = 'low'
+            observer.unobserve(target)
+            loadCover(target)
+          }
+        },
+        { root: row, rootMargin: '0px 480px' },
+      )
+      loaders.set(row, observer)
+    }
+    loaders.get(row).observe(img)
+  },
+  updated(img, { value, oldValue }) {
+    if (value === oldValue) return
+    if (img.hasAttribute('data-cover')) img.dataset.cover = value
+    else img.src = value
+  },
+  beforeUnmount(img) {
+    loaders.get(img.closest('.home-marquee-row'))?.unobserve(img)
+  },
+}
+onBeforeUnmount(() => loaders.forEach((observer) => observer.disconnect()))
+
 const rowPacing = [
   { secondsPerCover: 10.2, start: 0.08 },
   { secondsPerCover: 12.4, start: 0.41 },
@@ -85,25 +124,26 @@ function restoreMarquee(event) {
   )
     event.currentTarget.scrollLeft = 0
 }
-const paceTimers = new Map()
+const paceFrames = new Map()
 function changePace(event, target) {
   if (event.pointerType !== 'mouse') return
   const row = event.currentTarget
-  clearTimeout(paceTimers.get(row))
+  cancelAnimationFrame(paceFrames.get(row))
   const motion = row.firstElementChild.getAnimations()[0]
   if (!motion) return
   // Keep the compositor timeline intact, including when the row is paused.
   const from = motion.playbackRate
-  let step = 0
-  function advance() {
-    step++
-    motion.updatePlaybackRate(target + (from - target) * (1 - step / 4) ** 2)
-    if (step < 4) paceTimers.set(row, setTimeout(advance, 45))
-    else paceTimers.delete(row)
+  const start = performance.now()
+  function advance(now) {
+    if (motion.playState === 'idle') return paceFrames.delete(row)
+    const t = Math.max(0, Math.min(1, (now - start) / 180))
+    motion.updatePlaybackRate(from + (target - from) * t * t * (3 - 2 * t))
+    if (t < 1) paceFrames.set(row, requestAnimationFrame(advance))
+    else paceFrames.delete(row)
   }
-  advance()
+  paceFrames.set(row, requestAnimationFrame(advance))
 }
-onBeforeUnmount(() => paceTimers.forEach((timer) => clearTimeout(timer)))
+onBeforeUnmount(() => paceFrames.forEach((timer) => cancelAnimationFrame(timer)))
 
 let glidingRow
 let glideFrame
@@ -131,6 +171,7 @@ function startDrag(e) {
   if (!motion) return
   drag = {
     row: e.currentTarget,
+    y: e.clientY,
     x: e.clientX,
     previousX: e.clientX,
     stamp: e.timeStamp,
@@ -146,8 +187,9 @@ function startDrag(e) {
 function moveDrag(e) {
   if (!drag || drag.id !== e.pointerId || drag.row !== e.currentTarget || !(e.buttons & 1)) return
   const dx = e.clientX - drag.x
-  if (!moved && Math.abs(dx) < 6) return
   if (!moved) {
+    const threshold = e.pointerType === 'touch' ? 9 : 6
+    if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(e.clientY - drag.y)) return
     e.currentTarget.setPointerCapture(e.pointerId)
     e.currentTarget.classList.add('dragging')
     moved = true
@@ -237,13 +279,7 @@ function preventDragClick(e) {
             @click="emit('play', song)"
             @contextmenu.prevent="emit('more', song)"
           >
-            <img
-              :src="song.cover"
-              alt=""
-              :loading="slot < 10 || slot >= row.cycle.length - 2 ? 'eager' : 'lazy'"
-              decoding="async"
-              draggable="false"
-            />
+            <img v-cover="song.cover" alt="" decoding="async" draggable="false" />
             <span
               v-if="song.id === currentId"
               class="home-equalizer"
@@ -546,6 +582,17 @@ function preventDragClick(e) {
 
   .home-cover:is(:hover, :focus-visible) {
     transform: none;
+  }
+}
+@media (hover: none) {
+  .home-cover:hover:not(:focus-visible) :is(.home-cover-label, .home-cover-play) {
+    opacity: 0;
+  }
+  .home-cover:active {
+    opacity: 0.85;
+  }
+  .home-marquee-row.dragging .home-cover {
+    opacity: 1;
   }
 }
 </style>

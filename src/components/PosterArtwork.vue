@@ -15,6 +15,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let renderer,
   observer,
   frame,
+  fallbackImage,
   previous = 0
 function refresh() {
   cancelAnimationFrame(frame)
@@ -23,7 +24,8 @@ function refresh() {
   if (!w || !h) return
   accelerated.value = !!renderer
   renderer?.resize(w, h)
-  if (!renderer) drawFallback(w, h)
+  if (!renderer && (fallbackImage !== artwork.value.currentSrc ||
+      fallback.value.width !== w || fallback.value.height !== h)) drawFallback(w, h)
   tick(performance.now(), true)
   ready.value = true
 }
@@ -34,9 +36,10 @@ function tick(now, force = false) {
     previous = now
   }
   if (renderer && player.playing && !still && !document.hidden)
-    frame = requestAnimationFrame((t) => tick(t))
+    frame = requestAnimationFrame(tick)
 }
 function loaded(event) {
+  fallbackImage = undefined
   emit('cover-load', event)
   renderer?.dispose()
   renderer = glassRenderer(canvas.value, artwork.value)
@@ -50,26 +53,31 @@ function drawFallback(w, h) {
   dest.height = h
   const ctx = dest.getContext('2d')
   if (!ctx) return
+  fallbackImage = img.currentSrc
   const scale = 1.18 * Math.max(w / img.naturalWidth, h / img.naturalHeight)
-  const bands = Math.max(32, Math.min(88, Math.round(52 * Math.sqrt(w / h))))
+  const bands = Math.max(22, Math.min(62, Math.round(37 * Math.sqrt(w / h))))
   const ridge = w / bands
   const shine = ctx.createLinearGradient(0, 0, ridge, 0)
-  shine.addColorStop(0, '#0407154d')
-  shine.addColorStop(0.17, '#fff3')
+  shine.addColorStop(0, '#04071528')
+  shine.addColorStop(0.17, '#ffffff1f')
   shine.addColorStop(0.64, '#ffffff00')
-  shine.addColorStop(1, '#13142129')
+  shine.addColorStop(1, '#13142117')
   for (let i = 0; i < bands; i++) {
     ctx.save()
     ctx.translate(i * ridge, 0)
+    const depth = 0.15 + 0.85 * Math.abs((2 * i + 1) / bands - 1)
     for (let j = 0; j < 6; j++) {
       const x = (j * ridge) / 6
       const sx =
-        img.naturalWidth / 2 + (i * ridge + x - w / 2 + Math.sin(j * 0.6) * ridge * 0.65) / scale
+        img.naturalWidth / 2 +
+        (i * ridge + x - w / 2 + Math.sin(j * 0.6) * ridge * 0.65 * depth) / scale
       const sy =
         img.naturalHeight / 2 +
-        (-h / 2 + h * (0.038 * Math.sin(i * 0.55) + 0.016 * Math.cos(i * 1.7 + j * 0.42))) / scale
+        (-h / 2 + h * depth * (0.038 * Math.sin(i * 0.55) + 0.016 * Math.cos(i * 1.7 + j * 0.42))) /
+          scale
       ctx.drawImage(img, sx, sy, ridge / 5 / scale, h / scale, x, 0, ridge / 6 + 1, h)
     }
+    ctx.globalAlpha = depth
     ctx.fillStyle = shine
     ctx.fillRect(0, 0, ridge, h)
     ctx.restore()

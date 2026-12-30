@@ -72,6 +72,7 @@ function destroy() {
           player.select(
             tracks[0].id,
             tracks.map((song) => song.id),
+            '歌单 · ' + (favorite ? '我喜欢' : list.name),
           )
         "
       >

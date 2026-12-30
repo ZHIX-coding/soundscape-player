@@ -75,7 +75,7 @@ let frame,
   observer,
   points = [],
   nearest
-function measure() {
+function measure(target) {
   if (!box.value) return
   const el = box.value
   if (state.width !== el.clientWidth) {
@@ -89,6 +89,21 @@ function measure() {
   }))
   const firstRow = points.slice(0, columns.value)
   if (!firstRow.length) return
+  if (target != null && props.tracks[target]) {
+    const n = props.tracks.length
+    const first = bufferRows * columns.value
+    const index = looping.value
+      ? first + (((target - offset.value - first) % n + n) % n)
+      : target
+    const point = points[index]
+    if (point) {
+      el.scrollLeft = point.x - el.clientWidth / 2
+      state.x = el.scrollLeft
+      window.scrollBy({ top: el.getBoundingClientRect().top + point.y - innerHeight / 2, behavior: 'instant' })
+      update()
+      return
+    }
+  }
   el.scrollLeft =
     state.x ??
     (compact.value && props.tracks.length <= 5
@@ -99,6 +114,7 @@ function measure() {
 function schedule() {
   if (box.value && !frame) frame = requestAnimationFrame(update)
 }
+const compress = (v, r) => 0.32 * (r * Math.atan(v / r) - v)
 function update() {
   frame = 0
   const el = box.value
@@ -108,21 +124,26 @@ function update() {
   if (bounds.top > innerHeight || bounds.bottom < 0) return
   const x = el.scrollLeft + el.clientWidth / 2
   const y = innerHeight / 2 - bounds.top
+  const rx = Math.max(240, bounds.width * 0.39)
+  const ry = Math.max(280, innerHeight * 0.54)
   let best = Infinity
   for (const [i, p] of points.entries()) {
     const dy = p.y - y
     if (Math.abs(dy) > innerHeight / 2 + 260) continue
     const dx = p.x - x
-    const d = Math.hypot(
-      dx / Math.max(240, bounds.width * 0.39),
-      dy / Math.max(280, innerHeight * 0.54),
-    )
-    const focus = Math.exp(-1.12 * d * d)
-    p.node.style.setProperty('--focus', focus.toFixed(3))
-    // Compress distant gaps without changing the layout used for distance calculations.
-    const compress = (v, r) => 0.32 * (r * Math.atan(v / r) - v)
-    p.node.style.setProperty('--x', compress(dx, Math.max(240, bounds.width * 0.39)) + 'px')
-    p.node.style.setProperty('--y', compress(dy, Math.max(280, innerHeight * 0.54)) + 'px')
+    const d = (dx / rx) ** 2 + (dy / ry) ** 2
+    const focus = Math.exp(-1.12 * d).toFixed(3)
+    if (focus !== p.focus) {
+      p.node.style.setProperty('--focus', focus)
+      p.focus = focus
+    }
+    // Vertical scrolling leaves the horizontal displacement unchanged and vice versa.
+    const tx = compress(dx, rx).toFixed(2)
+    const ty = compress(dy, ry).toFixed(2)
+    if (p.tx !== tx) p.node.style.setProperty('--x', tx + 'px')
+    if (p.ty !== ty) p.node.style.setProperty('--y', ty + 'px')
+    p.tx = tx
+    p.ty = ty
     if (d < best) {
       best = d
       nearest = (i + (looping.value ? offset.value : 0)) % props.tracks.length
@@ -154,7 +175,7 @@ function scroll() {
 let drag,
   blocked = false
 function start(e) {
-  if (e.button !== 0) return
+  if (!e.isPrimary || e.button !== 0) return
   blocked = false
   if (e.pointerType === 'mouse')
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.value.scrollLeft }
@@ -226,9 +247,11 @@ async function switchTo(space) {
   update()
 }
 function resize() {
+  // Keep the same track when rotating between the three- and five-column layouts.
+  const target = width.value !== innerWidth ? nearest : undefined
   if (width.value !== innerWidth) state.x = null
   width.value = innerWidth
-  nextTick(measure)
+  nextTick(() => measure(target))
 }
 watch(
   [box, () => props.tracks],
@@ -368,7 +391,8 @@ onBeforeUnmount(() => {
 }
 .floating-tools {
   position: fixed;
-  inset: max(20px, env(safe-area-inset-top)) 24px auto;
+  inset: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    auto max(24px, env(safe-area-inset-left));
   display: flex;
   justify-content: space-between;
   pointer-events: none;
@@ -428,6 +452,8 @@ onBeforeUnmount(() => {
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y pinch-zoom;
+  -webkit-touch-callout: none;
   cursor: grab;
   user-select: none;
   min-height: 100dvh;
@@ -569,9 +595,17 @@ onBeforeUnmount(() => {
     transform: scale(1.045);
   }
 }
+@media (pointer: coarse) {
+  .space-more {
+    width: 44px;
+    height: 44px;
+  }
+  .space-song:hover img { transform: none; }
+}
 @media (max-width: 700px) {
   .floating-tools {
-    inset: max(12px, env(safe-area-inset-top)) 12px auto;
+    inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      auto max(12px, env(safe-area-inset-left));
   }
   .space-pan {
     --size: min(62vw, 260px);

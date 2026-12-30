@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
                   aria-label="更多操作"
                   data-hint
                   aria-haspopup="dialog"
-                  @click="menuSong = song"
+                  @click="menuSong = tile.song"
                 >
                   <MoreHorizontal aria-hidden="true" />
                 </button>

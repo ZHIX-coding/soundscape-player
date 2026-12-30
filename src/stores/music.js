@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onScopeDispose } from 'vue'
 import { openSpectrum } from '../soundfield'
 import { defineStore } from 'pinia'
 import { songs } from '../data/songs'
@@ -9,14 +9,31 @@ function validIds(value) {
 }
 export const useMusic = defineStore('music', () => {
   const state = read('collection', {})
-  const favorites = ref(validIds(state?.favorites))
+  // Missing at startup is different from a deliberate deletion during this session.
+  const unavailable = new Map()
+  function restoreIds(key, raw) {
+    if (!Array.isArray(raw)) return []
+    const unique = [...new Set(raw.filter((id) => typeof id === 'string' && id))]
+    const missing = [...unique.entries()].filter(([, id]) => !catalog.value.has(id))
+    if (missing.length) unavailable.set(key, missing)
+    return validIds(unique)
+  }
+  function storedIds(key, ids) {
+    if (!unavailable.has(key)) return ids
+    const result = [...ids]
+    for (const [index, id] of unavailable.get(key)) {
+      if (!catalog.value.has(id)) result.splice(index, 0, id)
+    }
+    return result
+  }
+  const favorites = ref(restoreIds('favorites', state?.favorites))
   const lists = ref(
     (Array.isArray(state?.lists) ? state.lists : [])
       .filter((p) => isRecord(p) && typeof p.id === 'string' && typeof p.name === 'string')
       .map((p) => ({
         ...p,
         theme: typeof p.theme === 'string' ? p.theme : '',
-        songIds: validIds(p.songIds),
+        songIds: restoreIds(p.id, p.songIds),
         description: typeof p.description === 'string' ? p.description : '',
       })),
   )
@@ -30,7 +47,12 @@ export const useMusic = defineStore('music', () => {
   watch(
     [favorites, lists],
     () => {
-      if (!save('collection', { favorites: favorites.value, lists: lists.value }))
+      const stored = unavailable.size
+        ? lists.value.map((list) => ({ ...list, songIds: storedIds(list.id, list.songIds) }))
+        : lists.value
+      if (
+        !save('collection', { favorites: storedIds('favorites', favorites.value), lists: stored })
+      )
         notify('浏览器存储不可用，本次更改仅在当前页面保留')
     },
     { deep: true, flush: 'sync' },
@@ -40,7 +62,7 @@ export const useMusic = defineStore('music', () => {
     notify(liked ? '已取消收藏' : '已添加到我喜欢的音乐')
     favorites.value = liked ? favorites.value.filter((x) => x !== id) : [...favorites.value, id]
   }
-  function putList(id, name, description, theme = '') {
+  function putList(id, name, description, theme = '', initial = []) {
     name = name.trim()
     if (!name) return '请输入歌单名称'
     if (name.length > 24) return '歌单名称最多 24 个字符'
@@ -54,10 +76,26 @@ export const useMusic = defineStore('music', () => {
         name,
         theme,
         description: description.trim(),
-        songIds: [],
+        songIds: validIds(initial),
       })
     notify(list ? '已保存歌单' : '已创建歌单')
     return ''
+  }
+  function pinList(id) {
+    const list = lists.value.find((item) => item.id === id)
+    if (list) list.pinned = !list.pinned
+  }
+  function moveList(id, delta) {
+    const list = lists.value.find((item) => item.id === id)
+    if (!list) return
+    const order = [...lists.value].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+    const from = order.indexOf(list)
+    const group = order.filter((item) => !!item.pinned === !!list.pinned)
+    const to = Math.max(0, Math.min(group.length - 1, group.indexOf(list) + delta))
+    const target = order.indexOf(group[to])
+    order.splice(from, 1)
+    order.splice(target, 0, list)
+    lists.value = order
   }
   function add(id, songId) {
     const p = lists.value.find((x) => x.id === id)
@@ -69,7 +107,7 @@ export const useMusic = defineStore('music', () => {
     p.songIds.push(songId)
     notify('已加入「' + p.name + '」')
   }
-  return { favorites, lists, message, notify, favorite, putList, add }
+  return { favorites, lists, message, notify, favorite, putList, pinList, moveList, add }
 })
 export const usePlayer = defineStore('player', () => {
   const music = useMusic()
@@ -88,8 +126,9 @@ export const usePlayer = defineStore('player', () => {
     position = ref(id.value && old?.id === id.value ? Math.max(0, Number(old?.position) || 0) : 0),
     duration = ref(song.value?.duration ?? 0)
   const volume = ref(Math.min(1, Math.max(0, Number.isFinite(old?.volume) ? old.volume : 0.7)))
-  let savedVolume = volume.value > 0 ? volume.value : 0.7
-  const modes = ['顺序播放', '随机播放', '单曲循环']
+  let savedVolume =
+    volume.value || (old?.savedVolume > 0 && old.savedVolume <= 1 ? Number(old.savedVolume) : 0.7)
+  const modes = ['顺序播放', '随机播放', '单曲循环', '列表循环']
   const mode = ref(modes.includes(old?.mode) ? old.mode : modes[0])
   const counts = read('listenCounts', {})
   const listenCounts = ref(isRecord(counts) ? counts : {})
@@ -106,14 +145,59 @@ export const usePlayer = defineStore('player', () => {
   const previous = Array.isArray(old?.previous)
     ? old.previous.filter((key) => queue.value.includes(key)).slice(-80)
     : []
-  let pending = validIds(old?.pending).filter(
-    (key) => queue.value.includes(key) && key !== id.value,
+  const pending = ref(
+    validIds(old?.pending).filter((key) => queue.value.includes(key) && key !== id.value),
   )
+  const source = ref(typeof old?.source === 'string' ? old.source : old?.queue ? '' : '发现')
+  const interruption = ref(
+    queue.value.includes(old?.interruption?.id) && old.interruption.id !== id.value
+      ? {
+          id: old.interruption.id,
+          temporary: old.interruption.temporary === true,
+          position: Number.isFinite(old.interruption.position)
+            ? Math.max(0, old.interruption.position)
+            : 0,
+        }
+      : null,
+  )
+  const priorSlots = new Map(
+    Array.isArray(old?.priorSlots)
+      ? old.priorSlots.filter((pair) => Array.isArray(pair) && pending.value.includes(pair[0]))
+      : [],
+  )
+  const heardRound = new Set(validIds(old?.round).filter((key) => queue.value.includes(key)))
+  let forward = validIds(old?.forward).filter((key) => queue.value.includes(key))
+  function resetRound() {
+    heardRound.clear()
+    forward = []
+    if (id.value) heardRound.add(id.value)
+  }
+  if (id.value) heardRound.add(id.value)
+  function shuffled(q) {
+    let choices = q.filter((key) => !heardRound.has(key) && key !== id.value)
+    if (!choices.length) {
+      resetRound()
+      choices = q.filter((key) => key !== id.value)
+    }
+    const recentKeys = new Set(previous.slice(-Math.min(4, Math.max(0, q.length - 2))))
+    const fresh = choices.filter((key) => !recentKeys.has(key))
+    if (fresh.length) choices = fresh
+    const artist = song.value?.artist
+    const varied = choices.filter((key) => catalog.value.get(key)?.artist !== artist)
+    if (varied.length) choices = varied
+    return choices[Math.floor(Math.random() * choices.length)]
+  }
   const seekVersion = ref(0)
   function persist() {
     save('player', {
       previous,
-      pending,
+      savedVolume,
+      round: [...heardRound],
+      forward,
+      pending: pending.value,
+      source: source.value,
+      interruption: interruption.value,
+      priorSlots: [...priorSlots],
       queue: queue.value,
       id: id.value,
       volume: volume.value,
@@ -124,9 +208,25 @@ export const usePlayer = defineStore('player', () => {
   let resumeAt = position.value,
     lastSecond = -1,
     mediaRevision = 0
+  function checkpoint() {
+    if (!song.value) return
+    if (audio.readyState && !audio.ended && Number.isFinite(audio.currentTime))
+      position.value = audio.currentTime
+    persist()
+  }
+  function onVisibility() {
+    if (document.hidden) checkpoint()
+  }
+  window.addEventListener('pagehide', checkpoint)
+  document.addEventListener('visibilitychange', onVisibility)
+  onScopeDispose(() => {
+    window.removeEventListener('pagehide', checkpoint)
+    document.removeEventListener('visibilitychange', onVisibility)
+  })
   function load() {
     if (!song.value) return
     mediaRevision++
+    playing.value = false
     counted = false
     heard = lastPosition = 0
     audio.src = song.value.audio
@@ -175,7 +275,7 @@ export const usePlayer = defineStore('player', () => {
   audio.onpause = () => {
     if (!audio.paused) return
     playing.value = false
-    persist()
+    checkpoint()
   }
   audio.onerror = () => {
     if (!song.value || !audio.error) return
@@ -184,7 +284,10 @@ export const usePlayer = defineStore('player', () => {
   }
   async function play() {
     if (!song.value) return
-    if (audio.error) load()
+    if (audio.error) {
+      resumeAt = position.value
+      load()
+    }
     const revision = mediaRevision
     try {
       await audio.play()
@@ -193,38 +296,68 @@ export const usePlayer = defineStore('player', () => {
         music.notify('播放未成功，请再点一次播放或切歌')
     }
   }
-  function select(next, ids, backward = false) {
-    if (!catalog.value.has(next)) return
-    if (ids?.length) {
-      queue.value = validIds(ids)
-      pending = []
-      previous.length = 0
+  function stopPreview() {
+    if (interruption.value?.temporary) {
+      heardRound.delete(id.value)
+      queue.value = queue.value.filter((key) => key !== id.value)
     }
-    pending = pending.filter((key) => key !== next)
+    interruption.value = null
+  }
+  function previewTrack(key) {
+    if (!catalog.value.has(key)) return
+    if (key === id.value) return toggle()
+    if (!id.value) return select(key, [key], '搜索单曲')
+    const saved = interruption.value || { id: id.value, position: mediaTime() }
+    stopPreview()
+    if (key === saved.id)
+      return select(key, undefined, '', { backward: true, start: saved.position })
+    const temporary = !queue.value.includes(key)
+    const result = select(key, undefined, '', { backward: true })
+    interruption.value = { ...saved, temporary }
+    persist()
+    return result
+  }
+  function consumePending(next) {
+    priorSlots.delete(next)
+    pending.value = pending.value.filter((key) => key !== next)
+  }
+  function select(next, ids, origin = '', { backward = false, start = 0 } = {}) {
+    if (!catalog.value.has(next)) return
+    if (next !== id.value || ids?.length) stopPreview()
+    if (ids?.length) {
+      source.value = origin
+      queue.value = validIds(ids)
+      pending.value = []
+      priorSlots.clear()
+      previous.length = 0
+      heardRound.clear()
+      forward = []
+    }
+    if (mode.value === '随机播放') heardRound.add(next)
+    forward = forward.filter((key) => key !== next)
+    consumePending(next)
     if (!queue.value.includes(next)) queue.value.push(next)
     if (id.value !== next) {
-      if (!backward && id.value && queue.value.includes(id.value)) {
+      if (!ids?.length && !backward && id.value && queue.value.includes(id.value)) {
         previous.push(id.value)
         if (previous.length > 80) previous.shift()
       }
       id.value = next
-      resumeAt = 0
-      position.value = 0
+      resumeAt = position.value = start
       load()
     }
     persist()
     return play()
   }
-  function playFromList(key, tracks, { preserve = false, expand = false } = {}) {
+  function playFromList(key, tracks, { source: origin = '', expand = false } = {}) {
     const ids = tracks.map((track) => track.id)
-    const keep =
-      (preserve && queue.value.length > 0) ||
-      (ids.length === queue.value.length && ids.every((key, i) => key === queue.value[i]))
+    const keep = ids.length === queue.value.length && ids.every((key, i) => key === queue.value[i])
     if (keep && key === id.value && playing.value) {
       if (!expand) toggle()
       return
     }
-    return select(key, keep ? undefined : ids)
+    if (origin) source.value = origin
+    return select(key, keep ? undefined : ids, origin)
   }
   function toggle() {
     if (audio.error || audio.paused) play()
@@ -234,11 +367,18 @@ export const usePlayer = defineStore('player', () => {
     const q = queue.value,
       idx = q.indexOf(id.value)
     if (!q.length) return
-    if (delta > 0 && pending.length) return select(pending.shift())
+    if (delta > 0 && pending.value.length) return select(pending.value[0])
+    const saved = interruption.value
+    if (saved && q.includes(saved.id))
+      return select(saved.id, undefined, '', { backward: delta < 0, start: saved.position })
+    if (delta > 0 && mode.value === '随机播放' && forward.length) return select(forward.pop())
     if (delta < 0 && mode.value === '随机播放') {
       while (previous.length) {
         const prior = previous.pop()
-        if (prior !== id.value && q.includes(prior)) return select(prior, undefined, true)
+        if (prior !== id.value && q.includes(prior)) {
+          forward.push(id.value)
+          return select(prior, undefined, '', { backward: true })
+        }
       }
     }
     if (ended && mode.value === '单曲循环') {
@@ -250,11 +390,10 @@ export const usePlayer = defineStore('player', () => {
       seek(0)
       return
     }
-    const offset =
+    const next =
       delta > 0 && mode.value === '随机播放' && q.length > 1
-        ? 1 + Math.floor(Math.random() * (q.length - 1))
-        : delta
-    const next = q[(idx + offset + q.length) % q.length]
+        ? shuffled(q)
+        : q[(idx + delta + q.length) % q.length]
     if (next === id.value) seek(0)
     return select(next)
   }
@@ -274,10 +413,14 @@ export const usePlayer = defineStore('player', () => {
   }
   function clearQueue() {
     mediaRevision++
-    pending = []
+    pending.value = []
+    priorSlots.clear()
     previous.length = 0
+    source.value = ''
+    interruption.value = null
     queue.value = []
     id.value = undefined
+    resetRound()
     playing.value = false
     position.value = 0
     duration.value = 0
@@ -289,13 +432,52 @@ export const usePlayer = defineStore('player', () => {
     audio.load()
     persist()
   }
+  function cancelNext(key) {
+    if (!pending.value.includes(key)) return
+    pending.value = pending.value.filter((k) => k !== key)
+    if (priorSlots.has(key)) {
+      // Undo pending moves in reverse insertion order. A neighbour may itself
+      // have moved since the original slot was recorded.
+      const original = [...queue.value]
+      for (const [moved, anchor] of [...priorSlots].reverse()) {
+        const index = original.indexOf(moved)
+        if (index < 0) continue
+        original.splice(index, 1)
+        if (anchor !== false) {
+          const at = original.indexOf(anchor)
+          original.splice(at < 0 ? original.length : at, 0, moved)
+        }
+      }
+      priorSlots.delete(key)
+      const ids = queue.value.filter((k) => k !== key)
+      const index = original.indexOf(key)
+      if (index >= 0) {
+        const next = original.slice(index + 1).find((k) => !priorSlots.has(k))
+        ids.splice(next === undefined ? ids.length : ids.indexOf(next), 0, key)
+      }
+      // Rebase the remaining moves so the next cancellation also works after reload.
+      const moved = new Set()
+      for (const pendingKey of priorSlots.keys()) {
+        const at = original.indexOf(pendingKey)
+        if (at >= 0)
+          priorSlots.set(pendingKey, original.slice(at + 1).find((k) => !moved.has(k)) ?? null)
+        moved.add(pendingKey)
+      }
+      queue.value = ids
+    }
+    persist()
+    music.notify('已取消插播')
+  }
   function playNext(key) {
     if (!catalog.value.has(key) || key === id.value) return
     if (!id.value) return select(key)
+    const at = queue.value.indexOf(key)
+    // false means newly inserted. Otherwise restore before the original neighbour (null for tail).
+    if (!priorSlots.has(key)) priorSlots.set(key, at < 0 ? false : (queue.value[at + 1] ?? null))
     const ids = queue.value.filter((k) => k !== key)
     ids.splice(ids.indexOf(id.value) + 1, 0, key)
     queue.value = ids
-    pending = [key, ...pending.filter((k) => k !== key)]
+    pending.value = [key, ...pending.value.filter((k) => k !== key)]
     persist()
     music.notify('下一首播放「' + catalog.value.get(key).title + '」')
   }
@@ -323,7 +505,11 @@ export const usePlayer = defineStore('player', () => {
     for (const key of ids) delete listenCounts.value[key]
     save('listenCounts', listenCounts.value)
     save('recentTracks', recent.value)
-    pending = pending.filter(keep)
+    for (const key of ids) priorSlots.delete(key)
+    if (removed.has(interruption.value?.id) || removed.has(id.value)) interruption.value = null
+    pending.value = pending.value.filter(keep)
+    forward = forward.filter(keep)
+    for (const key of removed) heardRound.delete(key)
     for (let i = previous.length - 1; i >= 0; i--)
       if (removed.has(previous[i])) previous.splice(i, 1)
     const oldIndex = queue.value.indexOf(id.value)
@@ -332,7 +518,9 @@ export const usePlayer = defineStore('player', () => {
     if (removed.has(id.value)) {
       if (!queue.value.length) return clearQueue()
       const resume = playing.value
-      id.value = next || queue.value[0]
+      id.value = pending.value[0] || next || queue.value[0]
+      consumePending(id.value)
+      heardRound.add(id.value)
       position.value = resumeAt = 0
       seekVersion.value++
       load()
@@ -355,7 +543,11 @@ export const usePlayer = defineStore('player', () => {
       music.notify('请先切换当前曲目')
       return
     }
-    pending = pending.filter((k) => k !== key)
+    priorSlots.delete(key)
+    if (interruption.value?.id === key) interruption.value = null
+    heardRound.delete(key)
+    forward = forward.filter((k) => k !== key)
+    pending.value = pending.value.filter((k) => k !== key)
     queue.value = queue.value.filter((x) => x !== key)
     persist()
   }
@@ -367,7 +559,6 @@ export const usePlayer = defineStore('player', () => {
     ids.splice(index, 1)
     ids.splice(next, 0, key)
     queue.value = ids
-    pending = []
     persist()
   }
   function seekBy(delta) {
@@ -405,12 +596,24 @@ export const usePlayer = defineStore('player', () => {
     },
     { flush: 'sync' },
   )
-  watch(mode, persist)
+  watch(
+    mode,
+    () => {
+      resetRound()
+      persist()
+    },
+    { flush: 'sync' },
+  )
   audio.volume = volume.value
   load()
   return {
     queue,
     queuedTracks,
+    source,
+    interruption,
+    previewTrack,
+    pending,
+    cancelNext,
     openSpectrum: () => openSpectrum(audio),
     mediaTime,
     id,

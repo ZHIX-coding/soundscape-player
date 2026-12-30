@@ -9,6 +9,7 @@ let ctx,
   observer,
   frame,
   reader,
+  ink,
   width,
   height,
   last = 0,
@@ -20,22 +21,30 @@ function resize() {
   width = el.clientWidth
   height = el.clientHeight
   const ratio = Math.min(devicePixelRatio, 2, 1920 / Math.max(1, width))
-  el.width = Math.round(width * ratio)
-  el.height = Math.round(height * ratio)
+  const pixelWidth = Math.round(width * ratio)
+  const pixelHeight = Math.round(height * ratio)
+  if (el.width !== pixelWidth) el.width = pixelWidth
+  if (el.height !== pixelHeight) el.height = pixelHeight
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-  refresh()
+  updateInk()
 }
-// Each contour shares an envelope. Low frequencies move the crest, upper bands ripple its edge.
-function draw(t) {
-  ctx.clearRect(0, 0, width, height)
-  const ink = ctx.createLinearGradient(0, 0, width, 0)
+function updateInk() {
+  if (!ctx || !width) return
+  ink = ctx.createLinearGradient(0, 0, width, 0)
   ink.addColorStop(0, props.palette[0])
   ink.addColorStop(0.34, '#f9ede1')
   ink.addColorStop(0.62, props.palette[2])
   ink.addColorStop(0.87, '#c6eef9')
   ink.addColorStop(1, props.palette[1])
+  refresh()
+}
+// Each contour shares an envelope. Low frequencies move the crest, upper bands ripple its edge.
+function draw(t) {
+  ctx.clearRect(0, 0, width, height)
   ctx.strokeStyle = ink
   const samples = Math.max(64, Math.ceil(width / 9))
+  const lowGain = 0.11 + 0.105 * bass
+  const midGain = 0.04 + mid * 0.08
   for (let layer = 0; layer < 24; layer++) {
     const v = layer / 23
     ctx.beginPath()
@@ -45,8 +54,8 @@ function draw(t) {
       const u = i / samples
       const phase = u * 6.28 + t * 0.48
       const wave =
-        Math.sin(phase + v * 2.4) * (0.11 + 0.105 * bass) +
-        Math.sin(u * 12 - t * 0.31 + v) * (0.04 + mid * 0.08)
+        Math.sin(phase + v * 2.4) * lowGain +
+        Math.sin(u * 12 - t * 0.31 + v) * midGain
       const detail = Math.cos(phase * 4.6 + v * 2 - t) * treble * 0.06
       ctx.lineTo(u * width, height * (0.61 + wave + detail + v * 0.19))
     }
@@ -80,7 +89,8 @@ function connect() {
   refresh()
 }
 watch([() => player.playing, () => player.id, () => props.reduced], connect)
-watch([() => props.palette, () => player.seekVersion], refresh)
+watch(() => props.palette, updateInk)
+watch(() => player.seekVersion, refresh)
 onMounted(() => {
   ctx = canvas.value.getContext('2d')
   if (!ctx) return

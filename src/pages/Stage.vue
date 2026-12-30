@@ -21,6 +21,7 @@ import { browseOrigin, queueFromPlayer } from '../browseOrigin'
 import { usePlayer } from '../stores/music'
 
 const p = usePlayer()
+const accent = ref('#d5af89')
 const route = useRoute()
 const router = useRouter()
 const backTo = computed(() =>
@@ -35,6 +36,30 @@ const layout = computed(() => appearance.lyrics)
 const backdrop = computed(() => appearance.background)
 const artMode = computed(() => ['perspective', 'print', 'cut'].includes(layout.value))
 const cinematic = computed(() => artMode.value || layout.value === 'cinema')
+// Keep the previous sleeve visible during decode. Discard stale results on rapid skips.
+const sleeve = ref('')
+watch(
+  () => p.song?.cover,
+  async (url, previous, cleanup) => {
+    if (!previous || !url || !sleeve.value) {
+      sleeve.value = url
+      return
+    }
+    let current = true
+    cleanup(() => {
+      current = false
+    })
+    const image = new Image()
+    image.src = url
+    try {
+      await image.decode()
+      if (current) sleeve.value = url
+    } catch {
+      if (current) sleeve.value = ''
+    }
+  },
+  { immediate: true },
+)
 const quiet = ref(false)
 const canSwipe = () => p.queue.length > 1
 let hideTimer
@@ -43,13 +68,7 @@ let lyricTouch
 const wakeEvents = ['pointermove', 'pointerdown', 'keydown', 'focusin', 'focusout', 'close']
 
 function canBrowseFrom(target) {
-  if (
-    !p.song?.lyrics.length ||
-    settingsOpen.value ||
-    !lyricPanel.value ||
-    lyricPanel.value.browsing
-  )
-    return false
+  if (!p.song?.lyrics.length || settingsOpen.value || !lyricPanel.value) return false
   const control = target.closest(
     'button, a, input, select, textarea, .now-header, .cinema-chapters, [role="dialog"]',
   )
@@ -66,30 +85,56 @@ function browseOnWheel(event) {
     !canBrowseFrom(event.target)
   )
     return
-  lyricPanel.value.openBrowse()
+  if (lyricPanel.value.browsing && event.target.closest('.lyrics')) return
+  event.preventDefault()
+  lyricPanel.value.scrollLyrics(event.deltaY, event.deltaMode)
 }
 
 function startLyricTouch(event) {
-  lyricTouch = null
+  endLyricTouch()
   if (event.touches.length !== 1 || !canBrowseFrom(event.target)) return
-  lyricTouch = event.touches[0]
+  if (lyricPanel.value.browsing && event.target.closest('.lyrics')) return
+  const touch = event.touches[0]
+  const controller = new AbortController()
+  const options = { signal: controller.signal, passive: false }
+  lyricTouch = {
+    controller,
+    id: touch.identifier,
+    x: touch.clientX,
+    y: touch.clientY,
+    moving: false,
+    panel: lyricPanel.value,
+  }
+  // The original touch target can detach when the art view becomes a scrolling list.
+  event.target.addEventListener('touchmove', moveLyricTouch, options)
+  event.target.addEventListener('touchend', endLyricTouch, options)
+  event.target.addEventListener('touchcancel', endLyricTouch, options)
 }
 
 function moveLyricTouch(event) {
-  if (event.touches.length !== 1) {
-    lyricTouch = null
-    return
-  }
+  const drag = lyricTouch
   const touch = event.touches[0]
-  if (!lyricTouch || touch.identifier !== lyricTouch.identifier) return
-  const dx = Math.abs(touch.clientX - lyricTouch.clientX)
-  const dy = Math.abs(touch.clientY - lyricTouch.clientY)
-  if (dx < 15 && dy < 15) return
-  lyricTouch = null
-  if (dy > dx * 1.3 && canBrowseFrom(event.target)) lyricPanel.value.openBrowse()
+  if (
+    !drag ||
+    event.touches.length !== 1 ||
+    touch.identifier !== drag.id ||
+    drag.panel !== lyricPanel.value
+  )
+    return endLyricTouch()
+  const dx = Math.abs(touch.clientX - drag.x)
+  const dy = drag.y - touch.clientY
+  if (!drag.moving) {
+    if (dx < 8 && Math.abs(dy) < 8) return
+    if (Math.abs(dy) < dx) return endLyricTouch()
+    drag.moving = true
+  }
+  if (event.cancelable) event.preventDefault()
+  drag.panel.scrollLyrics(dy)
+  drag.y = touch.clientY
 }
 
 function endLyricTouch() {
+  lyricTouch?.controller.abort()
   lyricTouch = null
 }
 
@@ -163,6 +208,7 @@ onMounted(() => {
   for (const event of wakeEvents) document.addEventListener(event, wakeControls, true)
 })
 onUnmounted(() => {
+  endLyricTouch()
   document.removeEventListener('fullscreenchange', trackScreen)
   window.removeEventListener('keydown', escapeScreen)
   for (const event of wakeEvents) document.removeEventListener(event, wakeControls, true)
@@ -188,17 +234,15 @@ onUnmounted(() => {
       'reduce-motion': appearance.reduceMotion,
       'has-lyrics': p.song.lyrics.length || p.song.plainLyrics,
     }"
-    :style="{ '--album-brightness': appearance.glow / 100 }"
-    @wheel.passive="browseOnWheel"
+    :style="{ '--stage-accent': accent, '--album-brightness': appearance.glow / 100 }"
+    @wheel="browseOnWheel"
     @touchstart.passive="startLyricTouch"
-    @touchmove.passive="moveLyricTouch"
-    @touchend.passive="endLyricTouch"
-    @touchcancel.passive="endLyricTouch"
   >
     <PlaybackBackdrop
       :cover="p.song.cover"
       :mode="backdrop"
       :reduce-motion="appearance.reduceMotion"
+      @accent="accent = $event"
     />
     <header class="now-header">
       <RouterLink class="now-tool" :to="backTo" aria-label="返回" data-hint>
@@ -230,7 +274,14 @@ onUnmounted(() => {
         </button>
       </div>
     </header>
-    <CinemaStage v-if="cinematic" :key="p.id" ref="lyricPanel" :effect="layout" />
+    <CinemaStage
+      v-if="cinematic"
+      :key="p.id"
+      ref="lyricPanel"
+      :sleeve="sleeve"
+      :effect="layout"
+      :backdrop="backdrop"
+    />
     <div
       v-else
       v-horizontal-swipe="{ step: p.step, enabled: canSwipe }"
@@ -238,8 +289,10 @@ onUnmounted(() => {
       :class="{ swipeable: canSwipe() }"
     >
       <div class="now-album">
-        <img :src="p.song.cover" alt="" />
-        <div class="now-meta">
+        <Transition name="sleeve-change">
+          <img :key="sleeve" :src="sleeve || undefined" alt="" />
+        </Transition>
+        <div :key="p.id" class="now-meta">
           <h1>{{ p.song.title }}</h1>
           <p>{{ p.song.artist }}</p>
         </div>

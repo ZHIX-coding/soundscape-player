@@ -9,11 +9,12 @@ import LyricWords from './LyricWords.vue'
 import ArtLyric from './ArtLyric.vue'
 import OrbitLyrics from './OrbitLyrics.vue'
 import { useLyricClock } from '../useLyricClock'
+import InstrumentalCue from './InstrumentalCue.vue'
 
 const p = usePlayer()
 const appearance = useAppearance()
 const lines = ref(null)
-const { lyrics, active, wordIndex, gap, upcoming, contextOnly, paintWord, motionAllowed } =
+const { lyrics, active, gap, upcoming, contextOnly, paintWord, motionAllowed } =
   useLyricClock(lines)
 const props = defineProps({ immersive: Boolean, layout: { type: String, default: 'split' } })
 const cinema = computed(() => props.immersive)
@@ -33,9 +34,25 @@ const artistic = computed(
 const staticView = computed(() => props.layout === 'static' && !browsing.value)
 const showList = computed(() => browsing.value || staticView.value)
 const resting = computed(() => !!gap.value && !cinema.value && !showList.value)
-const preview = computed(() =>
-  showList.value || (active.value < 0 && !cinema.value) ? null : upcoming.value,
+const hasIntro = computed(() =>
+  !showList.value && !cinema.value && active.value < 0 &&
+  ['poster', 'single', 'depth'].includes(props.layout) && lyrics.value[0]?.start >= 3,
 )
+const opening = computed(() => hasIntro.value && upcoming.value === null)
+const passage = computed(() => {
+  if (opening.value) return { phase: 'intro', start: 0, at: lyrics.value[0].start }
+  if (!resting.value) return null
+  const { start, nextIndex } = gap.value
+  const next = lyrics.value[nextIndex]
+  return next ? { phase: 'break', start, at: next.start }
+    : { phase: 'outro', start, at: p.duration }
+})
+const preview = computed(() => {
+  if (showList.value) return null
+  if (active.value < 0 && !cinema.value)
+    return props.layout === 'poster' && !opening.value ? 0 : null
+  return upcoming.value
+})
 const focusIndex = computed(() => preview.value ?? active.value)
 const singing = computed(() =>
   gap.value || upcoming.value !== null || contextOnly.value ? -1 : active.value,
@@ -126,6 +143,18 @@ function preventDragClick(e) {
   }
   ignoreClick = false
 }
+function scrollLyrics(delta, mode = 0) {
+  if (!lyrics.value.length) return
+  const apply = () => {
+    const box = lines.value
+    if (!box || !browsing.value) return
+    box.scrollTop += delta * (mode === 1 ? 16 : mode === 2 ? box.clientHeight : 1)
+  }
+  if (browsing.value) return apply()
+  openBrowse()
+  // The first gesture must land after the new list has centered the active cue.
+  nextTick(apply)
+}
 function openBrowse() {
   if (browsing.value || !lyrics.value.length) return
   stopScroll()
@@ -151,6 +180,7 @@ function resume() {
 }
 defineExpose({
   browsing,
+  scrollLyrics,
   openBrowse,
   resume,
   toggleBrowse: () => (browsing.value ? resume() : openBrowse()),
@@ -257,14 +287,15 @@ watch(
     if (single.value && natural && motionAllowed()) {
       const now = lyrics.value[index]
       const next = lyrics.value[index + 1]
-      lineMotion.value = next && next.start - now.start < 2.3 ? 190 : 295
+      lineMotion.value = next
+        ? Math.round(Math.max(95, Math.min(295, (next.start - now.start) * 105)))
+        : 295
       leaving.value = previous[0]
       entering.value = index
       transitionTimer = setTimeout(clearTransition, lineMotion.value)
     }
     nextTick(() => {
       alignLine(natural && !staticView.value, recenter && !browsing.value)
-      paintWord()
     })
   },
   { immediate: true },
@@ -283,7 +314,6 @@ onMounted(() => {
 watch(lines, (box, old) => {
   if (old) resize?.unobserve(old)
   if (box) resize?.observe(box)
-  nextTick(paintWord)
 })
 onUnmounted(() => {
   clearTransition()
@@ -300,6 +330,8 @@ onUnmounted(() => {
       'is-browsing': browsing,
       'lyric-list': showList,
       'single-line': single,
+      'has-opening': opening,
+      'intro-arrival': (hasIntro && !opening) || (!showList && !cinema && active >= 0 && upcoming !== null),
       'lyrics-resting': resting && !orbit,
       'interlude-reading': showList,
     }"
@@ -310,10 +342,10 @@ onUnmounted(() => {
       :active="focusIndex"
       :singing="singing"
       :preview="preview"
-      :word-index="wordIndex"
       :seek-version="p.seekVersion"
       :playing="p.playing"
       :resting="resting"
+      :inert="resting"
       :reduce-motion="appearance.reduceMotion"
       @surface="lines = $event"
       @browse="openBrowse"
@@ -322,6 +354,7 @@ onUnmounted(() => {
     <div
       v-else
       ref="lines"
+      :inert="!!passage"
       class="lyrics"
       aria-label="同步歌词"
       role="region"
@@ -340,7 +373,6 @@ onUnmounted(() => {
         :line="lyrics[focusIndex]"
         :mode="layout"
         :index="focusIndex"
-        :word-index="wordIndex"
         :singing="singing === focusIndex && singing >= 0"
         :interval="(lyrics[focusIndex + 1]?.start ?? p.duration) - (lyrics[focusIndex]?.start ?? 0)"
       />
@@ -372,15 +404,36 @@ onUnmounted(() => {
           "
           :aria-hidden="(resting && !showList) || undefined"
           :aria-current="i === singing ? 'true' : undefined"
-          :aria-label="browsing ? time(line.start) + ' ' + line.text : line.text"
+          :aria-label="
+            (browsing ? time(line.start) + ' ' : '') +
+            [line.text, ...(line.captions || [])].join(' ')
+          "
           @click="jump(line.start)"
         >
           <time v-if="browsing" class="lyric-time">{{ time(line.start).padStart(5, '0') }}</time>
-          <LyricWords :line="line" :word-index="wordIndex" :timed="!browsing && i === singing" />
+          <LyricWords
+            :line="line"
+            :timed="!browsing && i === singing"
+          />
         </button>
       </template>
     </div>
-    <InterludeCue v-if="!cinema" :visible="!!gap" :outro="gap?.end === Infinity" announce />
+    <Transition name="opening">
+      <InstrumentalCue
+        v-if="passage"
+        :key="passage.phase"
+        v-bind="passage"
+        :compact="layout === 'split'"
+        @skip="jump"
+      />
+    </Transition>
+    <InterludeCue
+      v-if="!cinema && showList"
+      :remaining="gap"
+      :visible="!!gap"
+      :outro="gap?.end === Infinity"
+      announce
+    />
     <button v-if="browsing" class="resume-lyrics" data-compact-action @click="resume">
       <LocateFixed />
       <span class="action-label">回到当前句</span>

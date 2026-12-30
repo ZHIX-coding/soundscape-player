@@ -1,6 +1,9 @@
 <script setup>
+import ReorderGrip from '../components/ReorderGrip.vue'
 import { computed, inject, ref } from 'vue'
 import {
+  Pin,
+  Merge,
   ArrowUpRight,
   ArrowLeft,
   Check,
@@ -20,6 +23,7 @@ import {
   Trash2,
 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
+import PlaylistOrganizer from '../components/PlaylistOrganizer.vue'
 import CollectionShelf from '../components/CollectionShelf.vue'
 import TrackViews from '../components/TrackViews.vue'
 import CollectionTrackList from '../components/CollectionTrackList.vue'
@@ -47,11 +51,27 @@ function toggleSong(id) {
   if (selected.value.has(id)) selected.value.delete(id)
   else selected.value.add(id)
 }
+const undoStack = ref([])
+function snapshot() {
+  if (undoStack.value.length >= 30) undoStack.value.shift()
+  undoStack.value.push([...draft.value])
+}
+function removeDraft(index) {
+  snapshot()
+  draft.value.splice(index, 1)
+}
+function sortDraft(field) {
+  snapshot()
+  if (field === 'reverse') draft.value.reverse()
+  else draft.value.sort((a, b) => a[field].localeCompare(b[field], 'zh-CN', { numeric: true }))
+}
 function manage() {
+  undoStack.value = []
   draft.value = [...active.value.tracks]
   panel.value = 'manage'
 }
 function move(index, delta) {
+  snapshot()
   const [track] = draft.value.splice(index, 1)
   draft.value.splice(index + delta, 0, track)
 }
@@ -84,7 +104,9 @@ const catalog = computed(() => new Map(songs.map((song) => [song.id, song])))
 const resolveTracks = (ids) => ids.map((id) => catalog.value.get(id)).filter(Boolean)
 const collections = computed(() => [
   { id: 'favorites', name: '我喜欢的音乐', tracks: resolveTracks(music.favorites) },
-  ...music.lists.map((list) => ({ ...list, tracks: resolveTracks(list.songIds) })),
+  ...[...music.lists]
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+    .map((list) => ({ ...list, tracks: resolveTracks(list.songIds) })),
 ])
 const active = computed(
   () =>
@@ -118,6 +140,7 @@ function play(id) {
   player.select(
     id,
     active.value.tracks.map((song) => song.id),
+    '歌单 · ' + active.value.name,
   )
 }
 
@@ -125,9 +148,18 @@ function closePanel() {
   panel.value = ''
   pickerSearch.value = ''
   selected.value.clear()
+  undoStack.value = []
   draft.value = []
 }
 
+function pinActive() {
+  music.pinList(list.value.id)
+  closePanel()
+}
+function mergeInto(id) {
+  activeId.value = id
+  panel.value = 'merge'
+}
 function saved(id) {
   search.value = ''
   activeId.value = id
@@ -169,9 +201,16 @@ const matches = computed(() =>
       :collections="matches"
       :active-id="active.id"
       @create="panel = 'create'"
+      @organize="panel = 'organize'"
+      @merge="mergeInto"
+      @pin="music.pinList"
       @select="activeId = $event"
       @enter="enter"
     />
+  </div>
+  <div v-else-if="active.id !== route.params.id" class="library-empty">
+    <p>找不到这张歌单</p>
+    <RouterLink class="pill" data-page-back to="/my">返回歌单</RouterLink>
   </div>
   <div v-else class="collection-gallery">
     <div class="collection-content">
@@ -296,6 +335,7 @@ const matches = computed(() =>
             player.select(
               visibleTracks[0].id,
               visibleTracks.map((t) => t.id),
+              '歌单 · ' + active.name,
             )
           "
           @remove="removeTrack"
@@ -352,6 +392,13 @@ const matches = computed(() =>
       </section>
     </div>
   </div>
+  <PlaylistOrganizer
+    v-if="panel === 'organize' || panel === 'merge'"
+    :items="collections"
+    :merging="panel === 'merge'"
+    :initial="active.id"
+    @close="closePanel"
+  />
   <Modal v-if="panel === 'tools' && list" :title="active.name" @close="closePanel">
     <p v-if="list.description">{{ list.description }}</p>
     <button class="menu-item" @click="panel = 'tracks'">
@@ -361,6 +408,14 @@ const matches = computed(() =>
     <button class="menu-item" @click="manage">
       <ListOrdered />
       管理曲目
+    </button>
+    <button class="menu-item" @click="pinActive">
+      <Pin />
+      {{ list.pinned ? '取消置顶' : '置顶歌单' }}
+    </button>
+    <button class="menu-item" @click="panel = 'merge'">
+      <Merge />
+      合并歌单
     </button>
     <button class="menu-item" @click="panel = 'edit'">
       <Pencil />
@@ -449,8 +504,15 @@ const matches = computed(() =>
     panel-class="collection-dialog"
     @close="closePanel"
   >
+    <div class="draft-tools">
+      <button :disabled="draft.length < 2" @click="sortDraft('title')">按歌名</button>
+      <button :disabled="draft.length < 2" @click="sortDraft('artist')">按歌手</button>
+      <button :disabled="draft.length < 2" @click="sortDraft('reverse')">倒序</button>
+      <button :disabled="!undoStack.length" @click="draft = undoStack.pop()">撤销</button>
+    </div>
     <ul class="collection-picker">
       <li v-for="(song, index) in draft" :key="song.id" class="order-row">
+        <ReorderGrip v-if="draft.length > 1" @move="move(index, $event)" />
         <img :src="song.cover" alt="" />
         <span>
           {{ song.title }}
@@ -475,7 +537,7 @@ const matches = computed(() =>
         <button
           class="collection-icon"
           :aria-label="'移除 ' + song.title"
-          @click="draft.splice(index, 1)"
+          @click="removeDraft(index)"
         >
           <ListMinus />
         </button>

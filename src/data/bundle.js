@@ -1,5 +1,5 @@
 import { songs } from './songs'
-import { formatLrc, parseLrc } from './lrc'
+import { formatLrc, parseLrc, validLyrics } from './lrc'
 import { editSongs, importSong, readLocalExportData, saveRestoredLocalTrack } from './local'
 import { createZipBlob, readZipEntries } from './zipArchive'
 import { isRecord, save } from '../persistence'
@@ -413,18 +413,11 @@ export async function inspectBundleZip(file) {
         throw new Error('迁移包曲目信息不完整，请重新导出')
       }
     }
-    for (const item of [
-      ...tracks,
-      ...(Array.isArray(manifest.remoteEdits) ? manifest.remoteEdits : []),
-    ]) {
-      if (
-        item?.lyrics != null &&
-        (!Array.isArray(item.lyrics) ||
-          item.lyrics.some(
-            (line) => !Number.isFinite(line?.start) || typeof line.text !== 'string',
-          ))
-      )
-        throw new Error('迁移包歌词格式错误')
+    const edits = Array.isArray(manifest.remoteEdits) ? manifest.remoteEdits : []
+    for (const item of [...tracks, ...edits]) {
+      if (!isRecord(item)) throw new Error('迁移包编辑记录格式错误')
+      if (item.lyrics != null && !validLyrics(item.lyrics))
+        throw new Error('迁移包歌词格式错误，请检查歌词和逐字时间顺序')
     }
     const lists = Array.isArray(manifest.collection?.lists) ? manifest.collection.lists : []
     const favorites = Array.isArray(manifest.collection?.favorites)

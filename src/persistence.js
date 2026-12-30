@@ -1,27 +1,21 @@
+import { backupKeys as SYNC_KEYS, validBackupEntry } from './backupSchema.js'
 const PREFIX = 'soundscape.v1.'
-const SYNC_KEYS = [
-  'collection',
-  'listenCounts',
-  'recentTracks',
-  'followedArtists',
-  'appearance',
-  'activeCollection',
-  'librarySearches',
-  'player',
-]
 
 let syncTimer
 let syncEnabled = false
 
 function collectLocalSnapshot(keys) {
   const snapshot = {}
-  try {
-    for (const key of keys) {
+  for (const key of keys) {
+    try {
       const raw = localStorage.getItem(PREFIX + key)
-      if (raw !== null) snapshot[key] = JSON.parse(raw)
+      if (raw !== null) {
+        const value = JSON.parse(raw)
+        if (validBackupEntry(key, value)) snapshot[key] = value
+      }
+    } catch {
+      // A damaged entry must not prevent the other preferences being backed up.
     }
-  } catch {
-    // Ignore storage read errors in restricted contexts.
   }
   return snapshot
 }
@@ -35,7 +29,9 @@ function scheduleDiskBackup(key) {
     syncTimer = undefined
     const payload = collectLocalSnapshot(dirtyKeys)
     dirtyKeys.clear()
+    if (!Object.keys(payload).length) return
     fetch('/__local_userdata', {
+      signal: AbortSignal.timeout(5000),
       method: 'POST',
       headers: { 'X-Soundscape': 'backup', 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -61,10 +57,14 @@ export async function syncUserData() {
     if (!isRecord(disk)) return
     syncEnabled = true
     for (const key of SYNC_KEYS) {
-      if (disk[key] !== undefined && localStorage.getItem(PREFIX + key) === null) {
-        localStorage.setItem(PREFIX + key, JSON.stringify(disk[key]))
-      } else if (disk[key] === undefined && localStorage.getItem(PREFIX + key) !== null) {
-        scheduleDiskBackup(key)
+      try {
+        const local = localStorage.getItem(PREFIX + key)
+        if (validBackupEntry(key, disk[key])) {
+          if (local === null) localStorage.setItem(PREFIX + key, JSON.stringify(disk[key]))
+        } else if (local !== null) scheduleDiskBackup(key)
+      } catch {
+        // One oversized entry must not prevent smaller preferences from restoring.
+        continue
       }
     }
   } catch {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import { usePlayer } from '../stores/music'
 import { useAppearance } from '../stores/appearance'
 import { useLyricClock } from '../useLyricClock'
@@ -14,6 +14,7 @@ const props = defineProps({
 const player = usePlayer(),
   prefs = useAppearance()
 const surface = ref(null)
+const accent = ref('#d5af89')
 const { lyrics, active, wordIndex } = useLyricClock(surface)
 const art = computed(() => ['perspective', 'print', 'cut'].includes(props.layout))
 // Preview the vocal composition even during a long intro, without seeking the audio.
@@ -28,6 +29,31 @@ const lines = computed(() =>
 const index = computed(() => Math.max(0, active.value))
 const current = computed(() => lines.value[index.value])
 const offsets = computed(() => (props.layout === 'single' ? [0] : [-2, -1, 0, 1, 2]))
+// Follow the same line across reflow, including lines that wrap to two rows.
+watch(index, async (next, old) => {
+  const el = surface.value
+  if (
+    !el ||
+    art.value ||
+    prefs.reduceMotion ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+    return
+  if (!el.querySelector('.lead')) return
+  const anchor = Math.abs(next - old) === 1 ? el.querySelector('[data-line="' + next + '"]') : null
+  const top = anchor?.getBoundingClientRect().top
+  await nextTick()
+  if (el !== surface.value || next !== index.value) return
+  const current = el.querySelector('.lead')
+  if (!current) return
+  const dy = top == null ? 0 : top - current.getBoundingClientRect().top
+  if (dy)
+    el.animate([{ translate: '0 ' + dy + 'px' }, { translate: '0 0' }], {
+      duration: 380,
+      easing: 'cubic-bezier(.2,.7,.25,1)',
+    })
+  else current.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 220 })
+})
 </script>
 <template>
   <div
@@ -45,39 +71,46 @@ const offsets = computed(() => (props.layout === 'single' ? [0] : [-2, -1, 0, 1,
         'album-stage': background === 'album',
       },
     ]"
-    :style="{ '--album-brightness': prefs.glow / 100 }"
+    :style="{ '--stage-accent': accent, '--album-brightness': prefs.glow / 100 }"
   >
-    <PlaybackBackdrop
-      :mode="background"
-      :cover="player.song.cover"
-      :reduce-motion="prefs.reduceMotion"
-    />
-    <PointVeil v-if="layout === 'perspective'" />
-    <img class="view-cover" :src="player.song.cover" alt="" />
-    <div v-if="art && current" ref="surface" class="art-surface">
-      <ArtLyric
-        :mode="layout"
-        :index="index"
-        :line="current"
-        :word-index="active < 0 ? 0 : wordIndex"
-        :interval="lines[index + 1]?.start - current.start || 4"
-        singing
+    <Transition name="preview-wash">
+      <PlaybackBackdrop
+        :key="background === 'album' ? 'flow' : 'still'"
+        :mode="background"
+        :cover="player.song.cover"
+        :reduce-motion="prefs.reduceMotion"
+        @accent="accent = $event"
       />
-    </div>
-    <div v-else ref="surface" class="view-lines">
-      <span
-        v-for="offset in offsets"
-        :key="offset"
-        :class="{ lead: offset === 0, now: offset === 0 }"
-      >
-        <LyricWords
-          v-if="!offset && current"
+    </Transition>
+    <PointVeil v-if="layout === 'perspective' && background === 'color'" />
+    <img class="view-cover" :src="player.song.cover" alt="" />
+    <Transition name="preview-layer">
+      <div v-if="art && current" ref="surface" class="art-surface">
+        <ArtLyric
+          :mode="layout"
+          :index="index"
           :line="current"
           :word-index="active < 0 ? 0 : wordIndex"
-          timed
+          :interval="lines[index + 1]?.start - current.start || 4"
+          singing
         />
-        <template v-else>{{ lines[index + offset]?.text }}</template>
-      </span>
-    </div>
+      </div>
+      <div v-else ref="surface" class="view-lines">
+        <span
+          v-for="offset in offsets"
+          :key="index + offset"
+          :data-line="index + offset"
+          :class="{ lead: offset === 0, now: offset === 0 }"
+        >
+          <LyricWords
+            v-if="!offset && current"
+            :line="current"
+            :word-index="active < 0 ? 0 : wordIndex"
+            timed
+          />
+          <template v-else>{{ lines[index + offset]?.text }}</template>
+        </span>
+      </div>
+    </Transition>
   </div>
 </template>

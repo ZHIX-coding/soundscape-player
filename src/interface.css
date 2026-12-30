@@ -1,0 +1,89 @@
+/* Shared rhythm for list mode only. Spatial cards retain their own geometry. */
+.home-main {
+  --row-art: 48px;
+  --row-title: 15px;
+  --row-meta: 14px;
+}
+@media (max-width: 680px) {
+  .home-main {
+    --row-art: 42px;
+    --row-title: 14px;
+    --row-meta: 13px;
+  }
+  .home-main .index-entry {
+    padding-block: 8px;
+    gap: 2px;
+  }
+}
+.home-main :is(.artist-song, .index-entry, .collection-track) {
+  border-radius: 10px;
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.home-main :is(.artist-song, .index-entry, .collection-track):is(:hover, :focus-within) {
+  background-color: #19191809;
+}
+.home-main :is(.artist-song.active, .index-entry.chosen, .collection-track.is-current) {
+  background-color: #1919180f;
+  box-shadow: inset 0 0 0 1px #19191809;
+}
+.home-main :is(.artist-choose img, .home-result img, .collection-track-art) {
+  width: var(--row-art);
+  height: var(--row-art);
+  border-radius: 7px;
+}
+.home-main :is(.artist-choose b, .home-result .index-title, .collection-track-meta > strong) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--row-title);
+  font-weight: 650;
+  line-height: 1.4;
+}
+.home-main :is(.artist-choose time, .home-result time, .collection-track-duration) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: var(--row-meta);
+  color: #696963;
+}
+.home-main :is(.home-result .index-artist, .row-meta small, .collection-track-artist) {
+  font-size: var(--row-meta);
+  color: #696963;
+}
+.home-main .artist-song button:not(.artist-choose) {
+  border-radius: 50%;
+}
+@media (hover: hover) {
+  .home-main .artist-song button:not(.artist-choose):enabled:hover {
+    background-color: #1919180c;
+  }
+}
+
+/* Keep feedback on controls independent of gallery and playback animations. */
+:is(.home-nav-link, .home-nav-icon, .home-icon, .wall-shortcuts button,
+    .result-actions button, .collection-icon, .now-tool, .wall-round,
+    .shelf-switch button, .shelf-add, .record-actions button) {
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(body:not(:has(#main-content[data-reduced]))) & {
+      transition: scale 140ms ease-out, background-color 160ms, color 160ms,
+        opacity 160ms, transform 180ms ease-out;
+      &:active:not(:disabled) {
+        scale: 0.96;
+        transition-duration: 80ms;
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(:has(#main-content[data-reduced]))
+    :is(.modal[open] > section, .home-filter-panel, .home-volume-panel, .search-recent) {
+    animation: panel-arrival 160ms ease-out;
+  }
+}
+@keyframes panel-arrival {
+  from { opacity: 0; }
+}

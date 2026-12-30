@@ -15,13 +15,17 @@ export const vHorizontalSwipe = {
     let wheelStepped = false
 
     function resetPointer() {
-      if (pointer?.axis === 'horizontal') onDrag?.(0)
+      if (pointer?.axis === 'horizontal') onDrag?.(0, true)
       pointer = null
       surface.removeAttribute('data-swiping')
       surface.style.removeProperty('--swipe-x')
     }
 
     listen('pointerdown', (event) => {
+      if (event.pointerType === 'touch' && !event.isPrimary) {
+        resetPointer()
+        return
+      }
       if (!event.isPrimary || event.button !== 0) return
       suppressClick = false
       if (!enabled() || (event.target instanceof HTMLInputElement && event.target.type === 'range'))

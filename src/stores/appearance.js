@@ -40,10 +40,24 @@ export const useAppearance = defineStore('appearance', () => {
   const lyricOffset = ref(
     Number.isFinite(stored?.lyricOffset) ? Math.max(-3000, Math.min(3000, stored.lyricOffset)) : 0,
   )
+  const trackOffsets = ref(
+    Object.fromEntries(
+      Object.entries(stored?.trackOffsets ?? {}).filter(
+        ([, ms]) => Number.isFinite(ms) && Math.abs(ms) <= 3000 && ms !== 0,
+      ),
+    ),
+  )
+  function adjustTrack(id, ms) {
+    if (!id || !Number.isFinite(ms)) return
+    const next = { ...trackOffsets.value }
+    if (ms) next[id] = Math.max(-3000, Math.min(3000, ms))
+    else delete next[id]
+    trackOffsets.value = next
+  }
   const reduceMotion = ref(stored?.reduceMotion === true)
 
   watch(
-    [lyrics, background, reduceMotion, glow, lyricOffset],
+    [lyrics, background, reduceMotion, glow, lyricOffset, trackOffsets],
     () => {
       save('appearance', {
         version: 3,
@@ -51,10 +65,11 @@ export const useAppearance = defineStore('appearance', () => {
         background: background.value,
         glow: glow.value,
         lyricOffset: lyricOffset.value,
+        trackOffsets: trackOffsets.value,
         reduceMotion: reduceMotion.value,
       })
     },
     { immediate: true },
   )
-  return { lyrics, background, reduceMotion, glow, lyricOffset }
+  return { lyrics, background, reduceMotion, glow, lyricOffset, trackOffsets, adjustTrack }
 })

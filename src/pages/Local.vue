@@ -85,7 +85,7 @@ const playing = computed(
 )
 function play(song) {
   if (!song && playing.value) return player.toggle()
-  player.playFromList((song || matches.value[0]).id, matches.value)
+  player.playFromList((song || matches.value[0]).id, matches.value, { source: '本地音乐' })
 }
 function changeView(space) {
   if (space) view.top = window.scrollY
@@ -354,10 +354,13 @@ function imported() {
 }
 .local-start h1 {
   font-size: clamp(30px, 4vw, 42px);
+  line-height: 1.18;
+  letter-spacing: -0.035em;
 }
 .record-copy p {
   color: #696964;
-  margin: 12px 0 24px;
+  line-height: 1.55;
+  margin: 10px 0 24px;
   font-size: 15px;
   line-height: 1.6;
 }
@@ -387,6 +390,7 @@ function imported() {
   justify-content: center;
 }
 .record-actions button {
+  min-height: 44px;
   padding: 0 19px;
   border-radius: 30px;
   background: #eaeae7;
@@ -490,6 +494,38 @@ function imported() {
   }
   .local-start {
     padding-block: 32px 110px;
+  }
+}
+
+@media (max-width: 520px) {
+  .local-start .record-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 340px);
+    margin-inline: auto;
+  }
+  .record-actions button {
+    padding-inline: 4px;
+    white-space: nowrap;
+    min-height: 46px;
+  }
+  .record-actions .primary {
+    grid-column: 1 / -1;
+  }
+  .local-start {
+    padding-block: clamp(12px, 4dvh, 32px) var(--home-clearance);
+  }
+}
+@media (max-width: 520px) and (max-height: 660px) {
+  .local-start {
+    gap: 14px;
+    padding-top: 12px;
+  }
+  .local-start .local-sleeve {
+    width: clamp(105px, calc(100dvh - 448px), 186px);
+  }
+  .record-copy p {
+    margin-block: 5px 12px;
   }
 }
 </style>

@@ -24,6 +24,7 @@ import './artStage.css'
 import './management.css'
 import './home-gallery.css'
 import './collection-gallery.css'
+import './interface.css'
 import { restoreImports, restoreEdits } from './data/local'
 import { loadRemoteCatalog } from './data/remote'
 import { loadBrowserTestSongs } from './data/songs'
@@ -38,7 +39,7 @@ const router = createRouter({
       from.path === '/queue' ||
       (to.path === '/library' && from.query.via === 'search') ||
       (to.path === '/artists' && from.name === 'artist') ||
-      (to.name === 'artist' && from.name === 'artist-tracks')
+      (to.name === 'artist' && ['artist-tracks', 'album'].includes(from.name))
     )
       return { top: scrollPositions.get(to.path) ?? 0 }
     return { top: 0 }
@@ -51,6 +52,11 @@ const router = createRouter({
     { path: '/my/:id', name: 'collection', component: Collection },
     { path: '/artists', component: Artists },
     { path: '/artists/:name', name: 'artist', component: Artists },
+    {
+      path: '/artists/:name/album/:album',
+      name: 'album',
+      component: () => import('./pages/Album.vue'),
+    },
     { path: '/artists/:name/tracks', name: 'artist-tracks', component: Artists },
     { path: '/queue', component: QueueWall },
     { path: '/playlist/:id', component: Playlist },

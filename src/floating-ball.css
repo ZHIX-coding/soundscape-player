@@ -1,0 +1,189 @@
+/* =========================================================
+   Soundscape Status-Bar Desktop Always-On-Top Mini Player
+   ========================================================= */
+
+@media (min-width: 680px) {
+  .home-dock:has(.home-dock-pip) {
+    width: min(700px, calc(100% - 24px));
+  }
+}
+
+.home-dock-pip,
+.dock-pip-btn {
+  position: relative;
+}
+
+.home-dock-pip.is-pip-live::after,
+.dock-pip-btn.is-pip-live::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 2px #ffffff;
+  pointer-events: none;
+}
+
+.dock-pip-btn.is-pip-live::after,
+body:has(.space-field) .home-dock-pip.is-pip-live::after {
+  box-shadow: 0 0 0 2px #1c1b20;
+}
+
+@media (max-width: 679px) {
+  .home-dock-actions .home-dock-pip {
+    display: none;
+  }
+}
+
+.pip-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+/* ---- Confirmation Popover Above Status Bar Button ---- */
+.fpip-confirm-card {
+  position: fixed;
+  z-index: 60;
+  width: 288px;
+  max-width: calc(100vw - 24px);
+  padding: 15px 16px 14px;
+  border-radius: 20px;
+  box-sizing: border-box;
+  /* Dark theme default (/player, /queue, space-field) */
+  color-scheme: dark;
+  background: rgba(30, 30, 36, 0.96);
+  color: #f4f4f7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(20px);
+  animation: fpip-pop-in 0.15s ease-out;
+  user-select: none;
+}
+
+/* Light theme browsing pages (/library, /artists, /my, /local list view) */
+:root:has(.home-main):not(:has(.space-field)) .fpip-confirm-card {
+  color-scheme: light;
+  background: #ffffff;
+  color: #161618;
+  border: 1px solid rgba(20, 20, 24, 0.1);
+  box-shadow:
+    0 16px 42px rgba(18, 18, 22, 0.18),
+    0 2px 8px rgba(18, 18, 22, 0.06);
+}
+
+.fpip-confirm-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  margin-bottom: 5px;
+}
+
+.fpip-confirm-desc {
+  margin: 0 0 11px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #a6a8b3;
+}
+
+:root:has(.home-main):not(:has(.space-field)) .fpip-confirm-desc {
+  color: #666872;
+}
+
+.fpip-confirm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fpip-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #a6a8b3;
+  cursor: pointer;
+}
+
+:root:has(.home-main):not(:has(.space-field)) .fpip-remember {
+  color: #686a73;
+}
+
+.fpip-remember input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: #18181a;
+  cursor: pointer;
+}
+
+.fpip-confirm-btns {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.fpip-btn-cancel,
+.fpip-btn-ok {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  filter: none !important;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+}
+
+.fpip-btn-cancel {
+  background: rgba(255, 255, 255, 0.11);
+  color: #e6e6ec;
+}
+
+.fpip-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.fpip-btn-ok {
+  background: #ffffff;
+  color: #161618;
+}
+
+.fpip-btn-ok:hover {
+  background: #e9eaee;
+}
+
+:root:has(.home-main):not(:has(.space-field)) .fpip-btn-cancel {
+  background: #eff0f3;
+  color: #22242a;
+}
+
+:root:has(.home-main):not(:has(.space-field)) .fpip-btn-cancel:hover {
+  background: #e2e4ea;
+}
+
+:root:has(.home-main):not(:has(.space-field)) .fpip-btn-ok {
+  background: #18181a;
+  color: #ffffff;
+}
+
+:root:has(.home-main):not(:has(.space-field)) .fpip-btn-ok:hover {
+  background: #2e2e34;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fpip-confirm-card {
+    animation: none;
+  }
+}

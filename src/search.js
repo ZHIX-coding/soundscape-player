@@ -1,3 +1,4 @@
+import { profileFor } from './data/releases'
 // Match punctuation and spacing variants without changing the displayed text.
 export function normalizeSearch(text) {
   return String(text ?? '')
@@ -11,9 +12,14 @@ export function findTracks(tracks, query, sorted = false) {
   const full = parts.join('')
   const ranked = []
   for (const song of tracks) {
-    const fields = [song.title, song.artist, song.english, song.album, song.genre].map(
-      normalizeSearch,
-    )
+    const fields = [
+      song.title,
+      song.artist,
+      song.english,
+      song.album,
+      song.genre,
+      profileFor(song.artist)?.alias,
+    ].map(normalizeSearch)
     if (!parts.every((part) => fields.some((field) => field.includes(part)))) continue
     const rank =
       fields[0] === full

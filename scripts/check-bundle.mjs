@@ -34,6 +34,43 @@ try {
   const target = await browser.newPage({ viewport: { width: 390, height: 844 } })
   target.setDefaultTimeout(8000)
   await target.goto(base + '#/local')
+  const malformed = await createZipBlob([
+    {
+      path: 'soundscape-bundle.json',
+      data: JSON.stringify({
+        format: 'soundscape-bundle',
+        version: 1,
+        tracks: [],
+        remoteEdits: [
+          {
+            id: songIds[0],
+            lyrics: [
+              {
+                start: 1,
+                text: 'test',
+                words: [
+                  { start: 2, text: 'a' },
+                  { start: 1, text: 'b' },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    },
+  ])
+  await target.getByRole('button', { name: '打包与迁移' }).first().click()
+  await target.getByRole('tab', { name: '导入还原' }).click()
+  await target
+    .locator('input[accept*="zip"]')
+    .setInputFiles({
+      name: 'bad.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from(await malformed.arrayBuffer()),
+    })
+  await target.getByRole('alert').filter({ hasText: '迁移包歌词格式错误' }).waitFor()
+  assert.equal(await target.locator('.bundle-preview').count(), 0)
+  await target.keyboard.press('Escape')
   for (let i = 0; i < 2; i++) {
     await target.getByRole('button', { name: '打包与迁移' }).first().click()
     await target.getByRole('tab', { name: '导入还原' }).click()

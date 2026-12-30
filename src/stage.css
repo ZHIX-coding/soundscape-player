@@ -2,6 +2,19 @@ body:has(.now-playing) {
   overflow: hidden;
 }
 
+.view-screen,
+.now-playing {
+  --stage-light: color-mix(in oklab, var(--stage-accent, #d5af89) 44%, #fffaf4);
+  --stage-edge: color-mix(in oklab, var(--stage-accent, #d5af89) 22%, white);
+}
+/* Keep the sampled hue legible even on very dark or near-white sleeves. */
+@supports (color: oklch(from red 90% c h)) {
+  .view-screen,
+  .now-playing {
+    --stage-light: oklch(from var(--stage-accent, #d5af89) 88% clamp(0.045, c, 0.13) h);
+    --stage-edge: oklch(from var(--stage-accent, #d5af89) 96% clamp(0.02, c, 0.055) h);
+  }
+}
 .now-playing {
   --now-ink: #f4f1ed;
   --now-muted: #b6adb3;
@@ -67,15 +80,29 @@ body:has(.now-playing) {
 }
 .album-wash-enter-active,
 .album-wash-leave-active {
-  transition: opacity 320ms ease;
+  transition: opacity 520ms cubic-bezier(0.32, 0, 0.22, 1);
 }
 .album-wash-enter-active {
   z-index: 0;
+}
+.album-wash-leave-active {
+  transition-timing-function: ease-in;
 }
 .album-wash-enter-from,
 .album-wash-leave-to {
   opacity: 0;
 }
+@media (prefers-reduced-motion: reduce) {
+  .album-wash-enter-active,
+  .album-wash-leave-active {
+    transition: none;
+  }
+}
+.reduce-motion .album-wash-enter-active,
+.reduce-motion .album-wash-leave-active {
+  transition: none;
+}
+
 .now-playing::after {
   content: '';
   z-index: -1;
@@ -88,7 +115,8 @@ body:has(.now-playing) {
 }
 .now-header {
   position: absolute;
-  inset: max(20px, env(safe-area-inset-top)) var(--now-edge) auto;
+  inset: max(20px, env(safe-area-inset-top)) max(var(--now-edge), env(safe-area-inset-right))
+    auto max(var(--now-edge), env(safe-area-inset-left));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -170,6 +198,7 @@ body:has(.now-playing.controls-quiet) .dock.now-dock:has(:focus-visible) {
   min-width: 0;
 }
 .now-album img {
+  grid-area: 1 / 1;
   display: block;
   width: 100%;
   max-height: min(45dvh, 318px);
@@ -405,6 +434,7 @@ body:has(.now-playing.controls-quiet) .dock.now-dock:has(:focus-visible) {
 }
 
 .dock.now-dock {
+  max-width: calc(100% - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -886,4 +916,32 @@ body:has(.now-playing.reduce-motion) .now-dock {
   font-size: 13px;
   padding: 9px 13px;
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .now-playing:not(.reduce-motion) .sleeve-change-leave-active {
+    pointer-events: none;
+    transition: opacity 300ms ease;
+  }
+  .now-playing:not(.reduce-motion) .sleeve-change-leave-to {
+    opacity: 0;
+  }
+  .now-playing:not(.reduce-motion) .sleeve-change-enter-active {
+    animation: sleeve-in 360ms cubic-bezier(0.2, 0.7, 0.25, 1);
+  }
+  .now-playing:not(.reduce-motion) .now-meta {
+    animation: track-title-in 240ms ease-out;
+  }
+}
+@keyframes sleeve-in {
+  from {
+    opacity: 0;
+    scale: 0.975;
+  }
+}
+@keyframes track-title-in {
+  from {
+    opacity: 0.6;
+    translate: 0 4px;
+  }
 }

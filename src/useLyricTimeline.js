@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { isLyricCredit } from './data/lrc'
+import { displayCues } from './data/lrc'
 import { useAppearance } from './stores/appearance'
 import { usePlayer } from './stores/music'
 
@@ -9,20 +9,38 @@ export const lyricTimelineKey = Symbol('lyric timeline')
 const clockTolerance = 0.001
 const leadIn = 1
 
-export function useLyricTimeline() {
+// Timestamps are sorted. Use the final matching cue even for coincident starts.
+export function indexAt(items, time) {
+  let lo = 0,
+    hi = items.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (items[mid].start <= time) lo = mid + 1
+    else hi = mid
+  }
+  return lo - 1
+}
+
+export function useTimedLyrics() {
   const player = usePlayer()
   const appearance = useAppearance()
   // Shift the entire timeline together so seeking, browsing and word paint agree.
-  const lyrics = computed(() => {
-    const source = (player.song?.lyrics ?? []).filter((line) => !isLyricCredit(line))
-    if (!appearance.lyricOffset) return source
+  return computed(() => {
+    const source = displayCues(player.song?.lyrics ?? [])
+    const offset = (appearance.lyricOffset + (appearance.trackOffsets[player.id] ?? 0)) / 1000
+    if (!offset) return source
     const shift = ({ start, end, ...rest }) => ({
       ...rest,
-      start: Math.max(0, start + appearance.lyricOffset / 1000),
-      end: end == null ? undefined : Math.max(0, end + appearance.lyricOffset / 1000),
+      start: Math.max(0, start + offset),
+      end: end == null ? undefined : Math.max(0, end + offset),
     })
     return source.map((line) => ({ ...shift(line), words: line.words?.map(shift) }))
   })
+}
+
+export function useLyricTimeline() {
+  const player = usePlayer()
+  const lyrics = useTimedLyrics()
   const firstVoice = computed(() => lyrics.value[0]?.start)
   const releaseTimes = computed(() =>
     lyrics.value.map((line) => line.end ?? line.words?.at(-1)?.end),
@@ -63,14 +81,14 @@ export function useLyricTimeline() {
   }
   function update(time) {
     const timeline = lyrics.value
-    const index = timeline.findLastIndex((line) => line.start <= time)
+    const index = indexAt(timeline, time)
     const release = releaseTimes.value[index]
     const words = timeline[index]?.words ?? []
     const nextLine = timeline[index + 1]?.start ?? Infinity
     const nextGap = gaps.value.find((window) => window.nextIndex === index + 1)
     const previewAt = index === -1 ? Math.max(0, nextLine - leadIn) : nextGap?.end
     active.value = index
-    wordIndex.value = words.findLastIndex((word) => word.start <= time)
+    wordIndex.value = indexAt(words, time)
     gap.value = nextGap && time >= nextGap.start && time < nextGap.end ? nextGap : null
     upcoming.value =
       previewAt !== undefined && time >= previewAt && time < nextLine ? index + 1 : null
@@ -85,7 +103,7 @@ export function useLyricTimeline() {
   watch(
     [
       lyrics,
-      () => player.position,
+      () => (player.playing ? null : player.position),
       () => player.playing,
       () => player.seekVersion,
       () => player.id,

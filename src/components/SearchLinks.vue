@@ -2,6 +2,7 @@
 import { computed, inject, ref } from 'vue'
 import BatchManager from './BatchManager.vue'
 import { ChevronRight, ListMusic, ListChecks } from 'lucide-vue-next'
+import { profileFor, releasesFor } from '../data/releases'
 import { normalizeSearch } from '../search'
 import { useMusic } from '../stores/music'
 import { featuredArt } from '../data/artistArt'
@@ -19,7 +20,12 @@ const links = computed(() => {
   if (!q) return []
   const artists = new Map()
   for (const song of props.matches) {
-    if (!normalizeSearch(song.artist).includes(q)) continue
+    if (
+      ![song.artist, profileFor(song.artist)?.alias].some((name) =>
+        normalizeSearch(name).includes(q),
+      )
+    )
+      continue
     if (!artists.has(song.artist) || song.portrait || featuredArt[song.artist] === song.id)
       artists.set(song.artist, song.portrait || song.cover)
   }
@@ -29,6 +35,10 @@ const links = computed(() => {
       image,
       to: { name: 'artist', params: { name } },
     })).slice(0, 3),
+    ...releasesFor(props.matches)
+      .filter((record) => normalizeSearch(record.name).includes(q))
+      .slice(0, 2)
+      .map((record) => ({ name: record.name, image: record.cover, to: record.link })),
     ...music.lists
       .filter((list) => normalizeSearch(list.name).includes(q))
       .slice(0, 3)
@@ -46,11 +56,16 @@ const links = computed(() => {
     <button v-if="filters.genre" @click="filters.genre = ''">{{ filters.genre }} ×</button>
     <RouterLink
       v-for="item in links"
-      :key="item.to.name + (item.to.params.id || item.name)"
+      :key="JSON.stringify(item.to)"
       :to="{ ...item.to, query: { via: 'search' } }"
       @click="history.remember(query)"
     >
-      <img v-if="item.image" :src="item.image" alt="" />
+      <img
+        v-if="item.image"
+        :class="{ 'album-thumb': item.to.name === 'album' }"
+        :src="item.image"
+        alt=""
+      />
       <ListMusic v-else :size="16" />
       <b>{{ item.name }}</b>
       <ChevronRight :size="14" />
@@ -116,6 +131,9 @@ body:has(.home-gallery .home-results.query-page) .home-search {
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 550;
+}
+.query-links img.album-thumb {
+  border-radius: 5px;
 }
 .query-links img {
   width: 25px;
@@ -229,7 +247,12 @@ body:has(.home-gallery .home-results.query-page) .home-search {
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .query-links .manage-caption { display: none; }
-  .query-links button[aria-label] { justify-content: center; min-width: 38px; }
+  .query-links .manage-caption {
+    display: none;
+  }
+  .query-links button[aria-label] {
+    justify-content: center;
+    min-width: 38px;
+  }
 }
 </style>

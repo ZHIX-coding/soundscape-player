@@ -59,6 +59,31 @@ export function parseLrc(raw) {
   lyrics.sort((a, b) => a.start - b.start)
   return lyrics
 }
+function validCue(cue, index, list) {
+  return (
+    Number.isFinite(cue?.start) &&
+    cue.start >= 0 &&
+    (!index || cue.start >= list[index - 1].start) &&
+    typeof cue.text === 'string' &&
+    (cue.end == null || (Number.isFinite(cue.end) && cue.end >= cue.start))
+  )
+}
+
+// The player uses binary search on both the line and word timelines.
+export function validLyrics(lines) {
+  return (
+    Array.isArray(lines) &&
+    lines.every(
+      (line, i) =>
+        validCue(line, i, lines) &&
+        (line.words == null || (Array.isArray(line.words) && line.words.every(validCue))) &&
+        (line.captions == null ||
+          (Array.isArray(line.captions) &&
+            line.captions.every((text) => typeof text === 'string'))),
+    )
+  )
+}
+
 export async function readLyrics(file) {
   const bytes = await file.arrayBuffer()
   let text
@@ -116,4 +141,22 @@ export function formatLrc(lyrics) {
     }
   }
   return rows.join('\n') + '\n'
+}
+
+// Keep original rows for export. Simultaneous captions share one display cue.
+export function displayCues(lines) {
+  const cues = []
+  for (const line of lines) {
+    if (isLyricCredit(line)) continue
+    const last = cues.at(-1)
+    if (!last || last.start !== line.start) {
+      cues.push(line)
+      continue
+    }
+    const primary = line.words?.length && !last.words?.length ? line : last
+    const texts = new Set([last.text, ...(last.captions || []), line.text])
+    texts.delete(primary.text)
+    cues[cues.length - 1] = { ...primary, captions: [...texts] }
+  }
+  return cues
 }

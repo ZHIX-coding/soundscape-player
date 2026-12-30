@@ -6,11 +6,13 @@ import { songs } from '../data/songs'
 import { useMusic, usePlayer } from '../stores/music'
 import { read, save } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
+import ReleaseShelf from '../components/ReleaseShelf.vue'
 import ArtistRows from '../components/ArtistRows.vue'
 import TrackViews from '../components/TrackViews.vue'
 import TrackActions from '../components/TrackActions.vue'
 import SearchEmpty from '../components/SearchEmpty.vue'
 
+import { releasesFor, profileFor } from '../data/releases'
 import { featuredArt } from '../data/artistArt'
 const router = useRouter()
 const rail = ref(null)
@@ -86,7 +88,6 @@ function stopTrackDrag() {
 
 onBeforeUnmount(() => railResize?.disconnect())
 
-const album = ref('')
 const route = useRoute()
 const music = useMusic()
 const player = usePlayer()
@@ -126,6 +127,7 @@ const artists = computed(() => {
       name,
       tracks,
       letter: letter(name),
+      profile: profileFor(name),
       art:
         tracks.find((t) => t.portrait)?.portrait ||
         tracks.find((t) => t.id === featuredArt[name])?.cover ||
@@ -140,7 +142,7 @@ const directory = computed(() => {
     (a) =>
       (!prefs.letter || query.value || a.letter === prefs.letter) &&
       (!prefs.followed || following.value.has(a.name)) &&
-      a.name.toLowerCase().includes(query.value),
+      [a.name, a.profile?.alias].some((text) => text?.toLowerCase().includes(query.value)),
   )
   if (prefs.byCount) matches.sort((a, b) => b.tracks.length - a.tracks.length)
   return matches
@@ -242,16 +244,7 @@ function openSpace() {
     await nextTick()
   })
 }
-const albums = computed(() => {
-  const grouped = new Map()
-  for (const t of detail.value?.tracks ?? []) {
-    const key = t.album || t.cover
-    if (!grouped.has(key))
-      grouped.set(key, { key, name: t.album || t.title, cover: t.cover, tracks: [] })
-    grouped.get(key).tracks.push(t)
-  }
-  return [...grouped.values()]
-})
+const albums = computed(() => releasesFor(detail.value?.tracks ?? []))
 const popular = computed(() => prefs.ranks.has(route.params.name))
 function togglePopular() {
   const name = detail.value.name
@@ -265,10 +258,8 @@ function togglePopular() {
 const hasPlays = computed(() => detail.value?.tracks.some((t) => player.listenCounts[t.id]))
 const visible = computed(() => {
   const tracks =
-    detail.value?.tracks.filter(
-      (t) =>
-        (!album.value || album.value === (t.album || t.cover)) &&
-        [t.title, t.english, t.album].join(' ').toLowerCase().includes(query.value),
+    detail.value?.tracks.filter((t) =>
+      [t.title, t.english, t.album].join(' ').toLowerCase().includes(query.value),
     ) ?? []
   const ranks = prefs.ranks.get(route.params.name)
   if (ranks) tracks.sort((a, b) => (ranks.get(b.id) || 0) - (ranks.get(a.id) || 0))
@@ -287,6 +278,7 @@ function play(artist, track) {
     player.select(
       (track || artist.tracks[0]).id,
       artist.tracks.map((t) => t.id),
+      '歌手 · ' + artist.name,
     )
 }
 function showFollowed(value) {
@@ -297,7 +289,6 @@ function filterLetter(key) {
   prefs.letter = prefs.letter === key ? '' : key
 }
 watch(query, () => {
-  album.value = ''
   prefs.letter = ''
   if (!detail.value && query.value) prefs.followed = false
   window.scrollTo(0, 0)
@@ -349,6 +340,19 @@ watch(query, () => {
       <img class="portrait" :src="detail.art" alt="" />
       <div class="artist-info">
         <h1>{{ detail.name }}</h1>
+        <p class="profile-meta">
+          {{
+            [
+              detail.profile?.alias,
+              detail.profile?.style,
+              detail.tracks.length + ' 首歌曲',
+              albums.length ? albums.length + ' 张专辑及单曲' : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          }}
+        </p>
+        <p v-if="detail.profile?.note" class="artist-note">{{ detail.profile.note }}</p>
         <div class="artist-actions">
           <button data-compact-action :disabled="!visible.length" @click="play(selection)">
             <Pause v-if="matches(selection) && player.playing" />
@@ -359,7 +363,7 @@ watch(query, () => {
                   ? player.playing
                     ? '暂停播放'
                     : '继续播放'
-                  : album || query
+                  : query
                     ? '播放所选'
                     : '播放全部'
               }}
@@ -506,43 +510,24 @@ watch(query, () => {
     <template v-if="detail">
       <header class="artist-heading">
         <h2>
-          {{ query ? '搜索结果' : album ? '所选作品' : '歌曲' }}
+          {{ query ? '搜索结果' : '歌曲' }}
           <small>{{ visible.length }}</small>
         </h2>
-        <button v-if="album" @click="album = ''">显示全部</button>
+
         <button v-if="hasPlays" :aria-pressed="popular" @click="togglePopular">
           {{ popular ? '恢复原序' : '常听优先' }}
         </button>
-        <button v-if="!query && !album" class="see-tracks" @click="openSpace">
+        <button v-if="!query" class="see-tracks" @click="openSpace">
           查看全部
           <ChevronRight :size="16" />
         </button>
       </header>
       <ArtistRows
-        :tracks="query || album ? visible : visible.slice(0, 4)"
+        :tracks="query ? visible : visible.slice(0, 4)"
         @play="play(selection, $event)"
         @more="selected = $event"
       />
-      <div v-if="!query && albums.length > 1" class="releases">
-        <h2>{{ detail.tracks.every((t) => t.album) ? '专辑' : '作品封面' }}</h2>
-        <div>
-          <button
-            v-for="record in albums"
-            :key="record.key"
-            :aria-pressed="album === record.key"
-            @click="album = album === record.key ? '' : record.key"
-          >
-            <img :src="record.cover" alt="" />
-            <b>
-              {{
-                record.tracks.length > 1 && !record.tracks[0].album
-                  ? record.tracks.length + ' 首曲目'
-                  : record.name
-              }}
-            </b>
-          </button>
-        </div>
-      </div>
+      <ReleaseShelf v-if="!query && albums.length" :records="albums" />
       <SearchEmpty v-if="!visible.length">没有匹配的曲目</SearchEmpty>
       <TrackActions v-if="selected" :song="selected" @close="selected = null" />
     </template>

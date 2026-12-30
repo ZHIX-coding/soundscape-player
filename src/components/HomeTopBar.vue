@@ -57,17 +57,19 @@ const genres = computed(() => [
   ),
 ])
 const placeholder = computed(() =>
-  route.name === 'artist' || route.name === 'artist-tracks'
-    ? '搜索该歌手的歌曲'
-    : route.path === '/my'
-      ? '搜索歌单'
-      : route.name === 'collection'
-        ? '搜索当前歌单'
-        : route.path === '/artists'
-          ? '搜索歌手'
-          : route.path === '/local'
-            ? '搜索本地音乐'
-            : '搜索曲名或歌手',
+  route.name === 'album'
+    ? '搜索专辑内歌曲'
+    : route.name === 'artist' || route.name === 'artist-tracks'
+      ? '搜索该歌手的歌曲'
+      : route.path === '/my'
+        ? '搜索歌单'
+        : route.name === 'collection'
+          ? '搜索当前歌单'
+          : route.path === '/artists'
+            ? '搜索歌手'
+            : route.path === '/local'
+              ? '搜索本地音乐'
+              : '搜索曲名或歌手',
 )
 const genre = defineModel('genre', { type: String, required: true })
 const order = defineModel('order', { type: String, required: true })
@@ -208,7 +210,8 @@ onUnmounted(() => {
         v-if="route.path === '/library'"
         type="submit"
         class="submit-query"
-        aria-label="提交搜索" data-hint
+        aria-label="提交搜索"
+        data-hint
       >
         <Search :size="21" />
       </button>
@@ -279,7 +282,8 @@ onUnmounted(() => {
           type="button"
           class="home-filter-trigger"
           :class="{ active }"
-          aria-label="筛选与排序" data-hint
+          aria-label="筛选与排序"
+          data-hint
           :aria-expanded="open"
           @click="open = !open"
         >
@@ -343,11 +347,7 @@ onUnmounted(() => {
         <FolderOpen aria-hidden="true" />
         本地
       </RouterLink>
-      <RouterLink
-        class="home-nav-icon"
-        :to="queueLocation(route.path)"
-        aria-label="队列" data-hint
-      >
+      <RouterLink class="home-nav-icon" :to="queueLocation(route.path)" aria-label="队列" data-hint>
         <PanelsTopLeft aria-hidden="true" />
         <span>队列</span>
       </RouterLink>

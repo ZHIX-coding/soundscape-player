@@ -1,9 +1,14 @@
+import { editionFor } from './releases'
 import { ref } from 'vue'
 import { songs } from './songs'
 import { parseLrc } from './lrc'
 import { read, save } from '../persistence'
 
 export const catalogNotice = ref('')
+
+function text(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
 
 function mediaUrl(value, base) {
   if (typeof value !== 'string' || !value.trim()) return ''
@@ -26,21 +31,29 @@ function tracksFrom(payload, base) {
         : Number.isSafeInteger(row?.id)
           ? String(row.id)
           : ''
-    const title = typeof row?.title === 'string' ? row.title.trim() : ''
+    const title = text(row?.title)
     const audio = mediaUrl(row?.audio, base)
     if (!key || !title || !audio || seen.has(key)) continue
     seen.add(key)
+    const artist = text(row.artist) || '未知艺术家'
+    const album = text(row.album)
+    const portrait = mediaUrl(row.portrait, base)
+    const edition = editionFor(key, { artist, album, portrait }, base)
+    const duration = typeof row.duration === 'string' ? Number(row.duration) : row.duration
     tracks.push({
       id: 'remote:' + key,
       title,
-      english: (typeof row.english === 'string' && row.english.trim()) || title,
-      artist: (typeof row.artist === 'string' && row.artist.trim()) || '未知艺术家',
-      album: typeof row.album === 'string' ? row.album.trim() : '',
-      portrait: mediaUrl(row.portrait, base),
-      genre: (typeof row.genre === 'string' && row.genre.trim()) || '未分类',
-      duration: Number.isFinite(row.duration) && row.duration > 0 ? row.duration : 0,
+      english: text(row.english) || title,
+      artist,
+      album: edition.album || album,
+      portrait: edition.portrait || portrait,
+      genre: text(row.genre) || '未分类',
+      duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
       audio,
-      cover: mediaUrl(row.cover, base) || import.meta.env.BASE_URL + 'media/afterglow.webp',
+      cover:
+        edition.cover ||
+        mediaUrl(row.cover, base) ||
+        import.meta.env.BASE_URL + 'media/afterglow.webp',
       vocal: row.vocal !== false,
       lyrics: typeof row.lrc === 'string' ? parseLrc(row.lrc) : [],
     })

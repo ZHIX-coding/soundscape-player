@@ -22,6 +22,7 @@ const props = defineProps({
   matches: { type: Array, required: true },
   searching: Boolean,
   hasQuery: Boolean,
+  filtered: Boolean,
   heading: { type: String, required: true },
   notice: { type: String, default: '' },
 })
@@ -138,6 +139,7 @@ function closeList() {
         <h2>没有匹配的歌曲</h2>
         <p>试试更短的歌名，或换一个歌手名</p>
         <button @click="search = ''">清除关键词</button>
+        <button v-if="filtered" @click="emit('reset')">清空全部条件</button>
       </div>
       <div v-else class="home-empty">
         没有找到匹配的曲目，试试其他歌名或歌手。
@@ -180,10 +182,6 @@ function closeList() {
 .index-entry:focus-within {
   background: #17171508;
 }
-.index-entry.chosen {
-  background: #1717150d;
-  box-shadow: inset 3px 0 #242421;
-}
 .index-plays {
   font-style: normal;
   font-size: 12px;
@@ -204,7 +202,7 @@ function closeList() {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 46px;
     align-items: center;
-    --home-clearance: 148px;
+    --home-clearance: calc(148px + env(safe-area-inset-bottom));
   }
   .wall-shortcuts {
     position: static;
@@ -213,6 +211,28 @@ function closeList() {
   }
   .wall-shortcuts button {
     height: clamp(28px, 9dvh, 40px);
+  }
+}
+
+@media (min-width: 560px) and (max-width: 860px) and (max-height: 510px) and (orientation: landscape) {
+  .marquee-view {
+    --home-clearance: calc(80px + env(safe-area-inset-bottom));
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .wall-shortcuts button[aria-label^='快捷键'] {
+    display: none;
+  }
+  .wall-shortcuts button {
+    width: 44px;
+    height: 42px;
+  }
+}
+@media (min-width: 861px) and (max-height: 510px) and (orientation: landscape) {
+  .marquee-view {
+    --home-clearance: calc(96px + env(safe-area-inset-bottom));
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 }
 </style>

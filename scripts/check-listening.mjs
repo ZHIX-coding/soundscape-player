@@ -64,6 +64,8 @@ try {
   await btn('最近播放')
   await p.getByRole('dialog').getByText('Yellow', { exact: true }).first().waitFor()
   await btn('关闭')
+  assert.equal(await search.inputValue(), 'Yellow')
+  await btn('清除搜索')
   await search.click()
   await btn('Fix You')
   assert.equal(await search.inputValue(), 'Fix You')

@@ -46,8 +46,10 @@ function openTrack(song, expand = false, all = false) {
     player.select(
       song.id,
       matches.value.map((track) => track.id),
+      searching ? '搜索 · ' + search.value : '发现',
     )
-  else player.playFromList(song.id, tracks.value, { preserve: searching, expand })
+  else if (searching) player.previewTrack(song.id)
+  else player.playFromList(song.id, tracks.value, { source: '发现', expand })
   if (expand) router.push(playerRoute)
 }
 </script>
@@ -57,6 +59,7 @@ function openTrack(song, expand = false, all = false) {
     <DiscoveryGallery
       :matches="matches"
       :has-query="hasQuery"
+      :filtered="!!genre || !!order"
       :searching="hasQuery || !!genre || !!order"
       :heading="hasQuery ? '搜索结果' : genre || '全部曲目'"
       :notice="catalogNotice"

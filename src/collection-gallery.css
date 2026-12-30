@@ -737,3 +737,29 @@
     padding: 10px 0;
   }
 }
+
+.draft-tools {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.draft-tools button {
+  font-size: 13px;
+  color: inherit;
+  padding: 7px 9px;
+  border-radius: 12px;
+}
+.draft-tools button:last-child {
+  margin-left: auto;
+}
+.draft-tools button:disabled {
+  opacity: 0.38;
+}
+.draft-tools button:enabled:hover {
+  background: #8882;
+}
+.collection-picker:has(.order-row) {
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}

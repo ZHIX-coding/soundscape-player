@@ -605,7 +605,7 @@
   font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  opacity: .72;
+  opacity: 0.72;
   white-space: nowrap;
 }
 .queue-panel .modal-header-actions {
@@ -694,4 +694,30 @@ body:has(.queue-wall) {
 }
 .dock.queue-dock .dock-track :is(small, b) {
   text-align: left;
+}
+
+.queue-origin {
+  font-size: 12px;
+  opacity: 0.72;
+  margin: 0 5px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+.queue-row .pending-cancel {
+  flex: none;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.queue-row .pending-cancel:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+@media (max-width: 480px) {
+  .queue-row:has(.pending-cancel) .icon[aria-label^='上移'],
+  .queue-row:has(.pending-cancel) .icon[aria-label^='下移'] {
+    display: none;
+  }
 }

@@ -7,7 +7,6 @@ const props = defineProps({
   active: { type: Number, required: true },
   singing: { type: Number, required: true },
   preview: { type: Number, default: null },
-  wordIndex: { type: Number, required: true },
   seekVersion: { type: Number, required: true },
   playing: Boolean,
   resting: Boolean,
@@ -122,7 +121,10 @@ onBeforeUnmount(() => resize?.disconnect())
       :aria-label="line.text"
       @click="emit('jump', line.start)"
     >
-      <LyricWords :line="line" :word-index="wordIndex" :timed="index === singing" />
+      <LyricWords
+        :line="line"
+        :timed="index === singing"
+      />
     </button>
   </div>
 </template>

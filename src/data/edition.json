@@ -1,0 +1,960 @@
+{
+  "artists": {
+    "Coldplay": {
+      "image": "p0.jpg",
+      "alias": "",
+      "style": "另类摇滚",
+      "note": "《The Scientist》和《Clocks》都从钢琴出发，前者留给人声大片空白，后者让反复的琴句一路推动节奏。"
+    },
+    "买辣椒也用券": {
+      "image": "n1.jpg",
+      "alias": "冯沁苑",
+      "style": "华语流行",
+      "note": "听《起风了》时，可以留意主歌里贴近说话的咬字，以及副歌逐渐拉长的尾音。"
+    },
+    "JVKE": {
+      "image": "p2.jpg",
+      "alias": "",
+      "style": "独立流行",
+      "note": "《golden hour》从紧密的钢琴音型展开，弦乐铺开后，人声也随之拉远。"
+    },
+    "陈奕迅": {
+      "image": "n3.jpg",
+      "alias": "Eason Chan",
+      "style": "粤语流行",
+      "note": "从《富士山下》的克制到《浮夸》的爆发，听他怎样用粤语的轻重音塑造两种叙事。"
+    },
+    "Adele": {
+      "image": "p4.jpg",
+      "alias": "",
+      "style": "灵魂乐",
+      "note": "《Hello》把空间留给长音与钢琴，《Rolling in the Deep》则让鼓点和人声彼此追逐。"
+    },
+    "邓紫棋": {
+      "image": "n5.webp",
+      "alias": "G.E.M.",
+      "style": "华语流行",
+      "note": "《泡沫》从低声独唱起笔，越到后段，声音的力度和音域越开阔。"
+    },
+    "Taylor Swift": {
+      "image": "p6.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《cardigan》《Style》和《Lover》分别用细碎的钢琴、合成器节拍和摇摆的三拍感讲故事。"
+    },
+    "五月天": {
+      "image": "n7.jpg",
+      "alias": "Mayday",
+      "style": "华语摇滚",
+      "note": "《倔强》适合跟着副歌合唱，《恋爱ing》则让吉他和密集的短句一起加速。"
+    },
+    "Ed Sheeran": {
+      "image": "p8.jpg",
+      "alias": "",
+      "style": "民谣流行",
+      "note": "从《Thinking out Loud》的吉他到《Shape of You》的切分节奏，旋律始终紧贴人声。"
+    },
+    "孙燕姿": {
+      "image": "n9.jpg",
+      "alias": "Stefanie Sun",
+      "style": "华语流行",
+      "note": "从《天黑黑》到《克卜勒》，辨识度很高的气声和清晰的高音贯穿其中。"
+    },
+    "Bruno Mars": {
+      "image": "p10.jpg",
+      "alias": "",
+      "style": "放克流行",
+      "note": "《Treasure》的放克律动和《When I Was Your Man》的钢琴独唱，呈现了同一副嗓音的两种表情。"
+    },
+    "林俊杰": {
+      "image": "n11.jpg",
+      "alias": "JJ Lin",
+      "style": "华语流行",
+      "note": "《不为谁而作的歌》从轻声起步，层层叠起和声，最后把旋律推向高音区。"
+    },
+    "Dua Lipa": {
+      "image": "p12.jpg",
+      "alias": "",
+      "style": "舞曲流行",
+      "note": "《New Rules》靠断句留出节拍，《Don’t Start Now》则把低音线放在了最前面。"
+    },
+    "王菲": {
+      "image": "n13.jpg",
+      "alias": "Faye Wong",
+      "style": "华语流行",
+      "note": "《我愿意》和《旋木》的留白，让换气和尾音也成为旋律的一部分。"
+    },
+    "The Weeknd": {
+      "image": "p14.jpg",
+      "alias": "",
+      "style": "节奏布鲁斯",
+      "note": "《Starboy》的低频与《I Feel It Coming》的柔和律动，构成同一张专辑的两面。"
+    },
+    "毛不易": {
+      "image": "n15.jpg",
+      "alias": "Mao Bu Yi",
+      "style": "民谣流行",
+      "note": "从《消愁》到《一荤一素》，叙事常从一件小事展开，旋律跟着说话的节奏走。"
+    },
+    "赵雷": {
+      "image": "n16.jpg",
+      "alias": "Zhao Lei",
+      "style": "民谣",
+      "note": "《成都》和《吉姆餐厅》用具体的街道和场所留住记忆，吉他在叙述的间隙回应人声。"
+    },
+    "Ariana Grande": {
+      "image": "p17.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《One Last Time》把轻盈的高音放在持续推进的电子节拍上。"
+    },
+    "朴树": {
+      "image": "n18.webp",
+      "alias": "Pu Shu",
+      "style": "民谣摇滚",
+      "note": "《白桦林》的叙事与《生如夏花》的奔放，保留着两种截然不同的青春记忆。"
+    },
+    "Sia": {
+      "image": "n19.webp",
+      "alias": "",
+      "style": "流行",
+      "note": "《Chandelier》把声音推向高处，《Breathe Me》让细小的呼吸停留在钢琴旁。"
+    },
+    "许巍": {
+      "image": "n20.webp",
+      "alias": "Xu Wei",
+      "style": "摇滚",
+      "note": "从《蓝莲花》到《旅行》，明亮的吉他与略带沙哑的唱腔贯穿旅途。"
+    },
+    "李荣浩": {
+      "image": "n21.jpg",
+      "alias": "Ronghao Li",
+      "style": "华语流行",
+      "note": "《喜剧之王》与《年少有为》都收着唱，情绪藏在断句和吉他的缝隙里。"
+    },
+    "Lady Gaga": {
+      "image": "p22.jpg",
+      "alias": "",
+      "style": "舞曲流行",
+      "note": "《Born This Way》用持续的舞曲节拍、合唱和宣告式的主唱撑起副歌。"
+    },
+    "Rihanna": {
+      "image": "p23.jpg",
+      "alias": "",
+      "style": "节奏布鲁斯",
+      "note": "《Stay》的钢琴和《Umbrella》的鼓组，把她略带颗粒感的声线放在不同距离。"
+    },
+    "薛之谦": {
+      "image": "n24.jpg",
+      "alias": "Joker Xue",
+      "style": "华语流行",
+      "note": "《认真的雪》把低声叙述逐步推向副歌，转音落在句子的末端。"
+    },
+    "Katy Perry": {
+      "image": "p25.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《Firework》和《Roar》用层层叠加的和声，把短小的旋律变成合唱。"
+    },
+    "张杰": {
+      "image": "n26.webp",
+      "alias": "Jason Zhang",
+      "style": "华语流行",
+      "note": "从《明天过后》到《逆战》，长线条的抒情唱法与有力的摇滚节拍在这里相遇。"
+    },
+    "Olivia Rodrigo": {
+      "image": "p27.jpg",
+      "alias": "",
+      "style": "流行摇滚",
+      "note": "《drivers license》的慢镜头和《good 4 u》的吉他爆发，来自同一张《SOUR》。"
+    },
+    "周深": {
+      "image": "n28.webp",
+      "alias": "Zhou Shen",
+      "style": "华语流行",
+      "note": "《化身孤岛的鲸》里，轻声与长音的交替让人声听起来时近时远。"
+    },
+    "Sabrina Carpenter": {
+      "image": "n29.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《Nonsense》与《Espresso》都把歌词的重音轻轻放在节拍之间。"
+    },
+    "梁静茹": {
+      "image": "n30.webp",
+      "alias": "Fish Leong",
+      "style": "华语流行",
+      "note": "《宁夏》的轻快与《可惜不是你》的低回，适合对照着听她如何处理句尾。"
+    },
+    "One Direction": {
+      "image": "p31.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《Story of My Life》从木吉他出发，几种不同的声线在副歌汇合。"
+    },
+    "蔡健雅": {
+      "image": "n32.webp",
+      "alias": "Tanya Chua",
+      "style": "华语流行",
+      "note": "《达尔文》和《Letting Go》里，略带气声的低音与错落的节拍相互衬托。"
+    },
+    "Justin Bieber": {
+      "image": "p33.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《Sorry》的切分节奏与《Love Yourself》的简洁吉他，来自同一张《Purpose》。"
+    },
+    "莫文蔚": {
+      "image": "n34.jpg",
+      "alias": "Karen Mok",
+      "style": "华语流行",
+      "note": "《忽然之间》与《电台情歌》把细节留在字与字之间，像一段很近的独白。"
+    },
+    "Shawn Mendes": {
+      "image": "p35.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《Stitches》和《Treat You Better》都从短促的拨弦展开，逐渐加重人声的力度。"
+    },
+    "张学友": {
+      "image": "n36.webp",
+      "alias": "Jacky Cheung",
+      "style": "粤语流行",
+      "note": "从《吻别》到《心如刀割》，长音的收放和细微的颤音让情绪逐层展开。"
+    },
+    "Camila Cabello": {
+      "image": "n37.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《Havana》反复出现的钢琴节奏，和主唱略微拖后的重音形成呼应。"
+    },
+    "Beyond": {
+      "image": "n38.webp",
+      "alias": "",
+      "style": "摇滚",
+      "note": "从《真的爱你》到《海阔天空》，吉他前奏和多人合唱是很好的聆听入口。"
+    },
+    "Selena Gomez": {
+      "image": "p39.jpg",
+      "alias": "",
+      "style": "流行",
+      "note": "《Lose You To Love Me》让钢琴和叠录人声占据前景，与《Back To You》的节奏形成反差。"
+    },
+    "Imagine Dragons": {
+      "image": "n40.jpg",
+      "alias": "",
+      "style": "流行摇滚",
+      "note": "《Believer》的重击与《Thunder》的切碎人声，展现两种用节奏组织副歌的方法。"
+    },
+    "王力宏": {
+      "image": "n41.jpg",
+      "alias": "Wang Leehom",
+      "style": "华语流行",
+      "note": "《唯一》与《落叶归根》都以长旋律为主线，编曲在副歌逐渐打开。"
+    },
+    "Maroon 5": {
+      "image": "p42.jpg",
+      "alias": "",
+      "style": "流行摇滚",
+      "note": "对照《This Love》和《Sugar》，可以听到吉他、键盘与高音主唱之间的呼应。"
+    },
+    "刘若英": {
+      "image": "n43.webp",
+      "alias": "Rene Liu",
+      "style": "华语流行",
+      "note": "《成全》把情绪留在平静的叙述里，副歌的力度来自逐渐拉长的句子。"
+    }
+  },
+  "releases": {
+    "a1122782080": {
+      "name": "Parachutes",
+      "image": "a1122782080.jpg"
+    },
+    "a1123076757": {
+      "name": "X&Y",
+      "image": "a1123076757.jpg"
+    },
+    "m74715426": {
+      "name": "起风了",
+      "image": "m74715426.webp"
+    },
+    "a1122775993": {
+      "name": "A Rush of Blood to the Head",
+      "image": "a1122775993.jpg"
+    },
+    "a726372830": {
+      "name": "Mylo Xyloto",
+      "image": "a726372830.jpg"
+    },
+    "a829909653": {
+      "name": "Ghost Stories",
+      "image": "a829909653.jpg"
+    },
+    "a1053933969": {
+      "name": "A Head Full of Dreams",
+      "image": "a1053933969.jpg"
+    },
+    "a1640157064": {
+      "name": "this is what ____ feels like (Vol. 1-4)",
+      "image": "a1640157064.jpg"
+    },
+    "a1582691804": {
+      "name": "this is what falling in love feels like - Single",
+      "image": "a1582691804.jpg"
+    },
+    "a1613552729": {
+      "name": "this is what heartbreak feels like - Single",
+      "image": "a1613552729.jpg"
+    },
+    "a1707404598": {
+      "name": "this is what space feels like - Single",
+      "image": "a1707404598.jpg"
+    },
+    "a1764940634": {
+      "name": "her - Single",
+      "image": "a1764940634.jpg"
+    },
+    "m6451": {
+      "name": "What's Going On…?",
+      "image": "m6451.jpg"
+    },
+    "m6491": {
+      "name": "U87",
+      "image": "m6491.jpg"
+    },
+    "a1544494115": {
+      "name": "25",
+      "image": "a1544494115.jpg"
+    },
+    "a1544491232": {
+      "name": "21",
+      "image": "a1544491232.jpg"
+    },
+    "m23497": {
+      "name": "Xposed",
+      "image": "m23497.jpg"
+    },
+    "a1524801260": {
+      "name": "folklore",
+      "image": "a1524801260.jpg"
+    },
+    "z72335572": {
+      "name": "1989 (Deluxe Edition)",
+      "image": "z72335572.jpg"
+    },
+    "a1468058165": {
+      "name": "Lover",
+      "image": "a1468058165.jpg"
+    },
+    "m38259": {
+      "name": "神的孩子都在跳舞",
+      "image": "m38259.webp"
+    },
+    "m38247": {
+      "name": "知足 最真杰作选",
+      "image": "m38247.webp"
+    },
+    "a1193701079": {
+      "name": "÷ (Deluxe)",
+      "image": "a1193701079.jpg"
+    },
+    "z7964062": {
+      "name": "x (Deluxe Edition)",
+      "image": "z7964062.jpg"
+    },
+    "m28535": {
+      "name": "The Moment",
+      "image": "m28535.webp"
+    },
+    "m28562": {
+      "name": "孙燕姿 同名专辑",
+      "image": "m28562.webp"
+    },
+    "m28552": {
+      "name": "风筝",
+      "image": "m28552.webp"
+    },
+    "m2746001": {
+      "name": "克卜勒",
+      "image": "m2746001.jpg"
+    },
+    "z665788": {
+      "name": "Doo-Wops & Hooligans",
+      "image": "z665788.jpg"
+    },
+    "a573962245": {
+      "name": "Unorthodox Jukebox",
+      "image": "a573962245.jpg"
+    },
+    "m3438282": {
+      "name": "和自己对话",
+      "image": "m3438282.jpg"
+    },
+    "a1228741898": {
+      "name": "Dua Lipa (Deluxe)",
+      "image": "a1228741898.jpg"
+    },
+    "a1689238301": {
+      "name": "Barbie The Album",
+      "image": "a1689238301.jpg"
+    },
+    "z182811182": {
+      "name": "Future Nostalgia",
+      "image": "z182811182.jpg"
+    },
+    "z579783251": {
+      "name": "Radical Optimism",
+      "image": "z579783251.jpg"
+    },
+    "m29773": {
+      "name": "迷",
+      "image": "m29773.jpg"
+    },
+    "m180635491": {
+      "name": "执迷不悔",
+      "image": "m180635491.jpg"
+    },
+    "m29752": {
+      "name": "Di-Dar",
+      "image": "m29752.jpg"
+    },
+    "m29669": {
+      "name": "将爱",
+      "image": "m29669.jpg"
+    },
+    "a1440871397": {
+      "name": "Starboy",
+      "image": "a1440871397.jpg"
+    },
+    "m39483040": {
+      "name": "平凡的一天",
+      "image": "m39483040.jpg"
+    },
+    "m36997221": {
+      "name": "无问",
+      "image": "m36997221.jpg"
+    },
+    "m35069014": {
+      "name": "无法长大",
+      "image": "m35069014.jpg"
+    },
+    "m20339": {
+      "name": "赵小雷",
+      "image": "m20339.jpg"
+    },
+    "m3048030": {
+      "name": "吉姆餐厅",
+      "image": "m3048030.jpg"
+    },
+    "z8435726": {
+      "name": "My Everything (Deluxe)",
+      "image": "z8435726.jpg"
+    },
+    "m2975136": {
+      "name": "我去2000年",
+      "image": "m2975136.webp"
+    },
+    "m13889": {
+      "name": "生如夏花",
+      "image": "m13889.jpg"
+    },
+    "a882945378": {
+      "name": "1000 Forms of Fear",
+      "image": "a882945378.jpg"
+    },
+    "z77006962": {
+      "name": "Everyday Is Christmas (Deluxe Edition)",
+      "image": "z77006962.jpg"
+    },
+    "z14345648": {
+      "name": "This Is Acting (Deluxe Version)",
+      "image": "z14345648.jpg"
+    },
+    "z12753534": {
+      "name": "Colour The Small One (Deluxe Edition)",
+      "image": "z12753534.jpg"
+    },
+    "m16954": {
+      "name": "在路上……",
+      "image": "m16954.webp"
+    },
+    "m16975": {
+      "name": "时光.漫步",
+      "image": "m16975.jpg"
+    },
+    "m16967": {
+      "name": "每一刻都是崭新的",
+      "image": "m16967.jpg"
+    },
+    "m16978": {
+      "name": "那一年",
+      "image": "m16978.jpg"
+    },
+    "m73914415": {
+      "name": "耳朵",
+      "image": "m73914415.jpg"
+    },
+    "z8447093": {
+      "name": "Born This Way (Special Edition)",
+      "image": "z8447093.jpg"
+    },
+    "m3075071": {
+      "name": "李荣浩",
+      "image": "m3075071.jpg"
+    },
+    "z6120368": {
+      "name": "Unapologetic",
+      "image": "z6120368.jpg"
+    },
+    "z104188": {
+      "name": "Good Girl Gone Bad: Reloaded",
+      "image": "z104188.jpg"
+    },
+    "z12279688": {
+      "name": "ANTI (Deluxe)",
+      "image": "z12279688.jpg"
+    },
+    "m17081": {
+      "name": "薛之谦",
+      "image": "m17081.webp"
+    },
+    "z7040437": {
+      "name": "PRISM (Deluxe)",
+      "image": "z7040437.jpg"
+    },
+    "z1603030": {
+      "name": "Teenage Dream: The Complete Confection",
+      "image": "z1603030.jpg"
+    },
+    "z1450093": {
+      "name": "One Of The Boys",
+      "image": "z1450093.jpg"
+    },
+    "m19298": {
+      "name": "这，就是爱",
+      "image": "m19298.webp"
+    },
+    "m19318": {
+      "name": "明天过后",
+      "image": "m19318.webp"
+    },
+    "m19290": {
+      "name": "逆战",
+      "image": "m19290.jpg"
+    },
+    "m19315": {
+      "name": "穿越三部曲",
+      "image": "m19315.webp"
+    },
+    "m2643348": {
+      "name": "爱，不解释",
+      "image": "m2643348.webp"
+    },
+    "a1560735414": {
+      "name": "SOUR",
+      "image": "a1560735414.jpg"
+    },
+    "m19322": {
+      "name": "最美的太阳",
+      "image": "m19322.webp"
+    },
+    "m2643077": {
+      "name": "One Chance 新歌+精选",
+      "image": "m2643077.webp"
+    },
+    "a1736994853": {
+      "name": "GUTS (spilled)",
+      "image": "a1736994853.jpg"
+    },
+    "a1545553362": {
+      "name": "化身孤岛的鲸",
+      "image": "a1545553362.jpg"
+    },
+    "z631839161": {
+      "name": "Short n' Sweet",
+      "image": "z631839161.jpg"
+    },
+    "z416007627": {
+      "name": "emails i can’t send fwd:",
+      "image": "z416007627.jpg"
+    },
+    "a1631586213": {
+      "name": "emails i can't send",
+      "image": "a1631586213.jpg"
+    },
+    "a1550026132": {
+      "name": "Skin - Single",
+      "image": "a1550026132.jpg"
+    },
+    "m25405": {
+      "name": "燕尾蝶",
+      "image": "m25405.webp"
+    },
+    "m25394": {
+      "name": "丝路",
+      "image": "m25394.webp"
+    },
+    "m25421": {
+      "name": "Sunrise 我喜欢",
+      "image": "m25421.webp"
+    },
+    "m25387": {
+      "name": "崇拜",
+      "image": "m25387.webp"
+    },
+    "z7132577": {
+      "name": "Midnight Memories (Deluxe)",
+      "image": "z7132577.jpg"
+    },
+    "a1040170924": {
+      "name": "Made In The A.M. (Deluxe Edition)",
+      "image": "a1040170924.jpg"
+    },
+    "z9146145": {
+      "name": "FOUR (Deluxe)",
+      "image": "z9146145.jpg"
+    },
+    "z6041110": {
+      "name": "Take Me Home",
+      "image": "z6041110.jpg"
+    },
+    "a482734112": {
+      "name": "Up All Night (Deluxe Version)",
+      "image": "a482734112.jpg"
+    },
+    "m21257": {
+      "name": "Goodbye & Hello",
+      "image": "m21257.webp"
+    },
+    "m21276": {
+      "name": "陌生人",
+      "image": "m21276.jpg"
+    },
+    "m21250": {
+      "name": "说到爱",
+      "image": "m21250.webp"
+    },
+    "z11674708": {
+      "name": "Purpose (Deluxe)",
+      "image": "z11674708.jpg"
+    },
+    "z215962322": {
+      "name": "Justice",
+      "image": "z215962322.jpg"
+    },
+    "m27581": {
+      "name": "做自己",
+      "image": "m27581.jpg"
+    },
+    "m27573": {
+      "name": "就是 莫文蔚",
+      "image": "m27573.webp"
+    },
+    "m27518": {
+      "name": "如果没有你",
+      "image": "m27518.jpg"
+    },
+    "z40146561": {
+      "name": "Illuminate (Deluxe)",
+      "image": "z40146561.jpg"
+    },
+    "z21786361": {
+      "name": "Handwritten",
+      "image": "z21786361.jpg"
+    },
+    "m19243": {
+      "name": "吻别",
+      "image": "m19243.webp"
+    },
+    "z64341122": {
+      "name": "Shawn Mendes",
+      "image": "z64341122.jpg"
+    },
+    "m19265": {
+      "name": "情不禁",
+      "image": "m19265.webp"
+    },
+    "m19316": {
+      "name": "遥远的她·Amour",
+      "image": "m19316.webp"
+    },
+    "m19234": {
+      "name": "祝福",
+      "image": "m19234.webp"
+    },
+    "z54496412": {
+      "name": "Camila",
+      "image": "z54496412.jpg"
+    },
+    "m19105": {
+      "name": "走过1999",
+      "image": "m19105.webp"
+    },
+    "m34222": {
+      "name": "乐与怒",
+      "image": "m34222.webp"
+    },
+    "m34257": {
+      "name": "命运派对",
+      "image": "m34257.webp"
+    },
+    "m35413319": {
+      "name": "BEYOND IV (超越时代纪念版)",
+      "image": "m35413319.webp"
+    },
+    "m34272": {
+      "name": "秘密警察",
+      "image": "m34272.webp"
+    },
+    "m34250": {
+      "name": "Deliberate 犹豫",
+      "image": "m34250.webp"
+    },
+    "m34273": {
+      "name": "现代舞台",
+      "image": "m34273.webp"
+    },
+    "z125608742": {
+      "name": "Rare",
+      "image": "z125608742.jpg"
+    },
+    "z63571272": {
+      "name": "13 Reasons Why (Season 2)",
+      "image": "z63571272.jpg"
+    },
+    "z68346981": {
+      "name": "Evolve",
+      "image": "z68346981.jpg"
+    },
+    "z77648602": {
+      "name": "Origins (Deluxe)",
+      "image": "z77648602.jpg"
+    },
+    "z5668261": {
+      "name": "Night Visions",
+      "image": "z5668261.jpg"
+    },
+    "z268731422": {
+      "name": "Enemy (from the series Arcane League of Legends)",
+      "image": "z268731422.jpg"
+    },
+    "m2569272": {
+      "name": "唯一",
+      "image": "m2569272.jpg"
+    },
+    "m2263157": {
+      "name": "改变自己",
+      "image": "m2263157.jpg"
+    },
+    "z10244008": {
+      "name": "V",
+      "image": "z10244008.jpg"
+    },
+    "z236529752": {
+      "name": "JORDI (Deluxe)",
+      "image": "z236529752.jpg"
+    },
+    "z65498462": {
+      "name": "Red Pill Blues (Deluxe)",
+      "image": "z65498462.jpg"
+    },
+    "z8471239": {
+      "name": "Overexposed (Deluxe)",
+      "image": "z8471239.jpg"
+    },
+    "z8380534": {
+      "name": "Hands All Over",
+      "image": "z8380534.jpg"
+    },
+    "z124797": {
+      "name": "Songs About Jane",
+      "image": "z124797.jpg"
+    },
+    "m25436": {
+      "name": "年华",
+      "image": "m25436.jpg"
+    },
+    "m37548020": {
+      "name": "香蜜沉沉烬如霜 电视原声音乐专辑",
+      "image": "m37548020.jpg"
+    }
+  },
+  "tracks": {
+    "mp3-e3fe7c6b6df5faf6014db117": "a1122782080",
+    "mp3-9b688f81c8757bbb9b401036": "a1123076757",
+    "mp3-3e8390d563daef542a5127fc": "m74715426",
+    "mp3-f8008a503d5ce0e8b2ec94a1": "a1122775993",
+    "mp3-c60a96739f88d62ad5bf7b10": "a1122775993",
+    "mp3-3dd6e4c6ef05c2d6e5b6bcb5": "a726372830",
+    "mp3-6d9a1fabbc02b4d26ff903b7": "a829909653",
+    "mp3-2dd3e897c07ef5bad3b88ba9": "a1053933969",
+    "mp3-c889aaca914ca15aa008a5d1": "a1640157064",
+    "mp3-f9dafcea6acb2ecd9703d7ba": "a1582691804",
+    "mp3-0eac7a117111a6ba1ff43be5": "a1613552729",
+    "mp3-ad08a9c98105cfafa0fb4517": "a1707404598",
+    "mp3-e2af136e521d4b8a24a81b34": "a1764940634",
+    "mp3-08bc9b5ef19115c1af234b15": "m6451",
+    "mp3-5a0b28c1c35001da2641ac21": "a1640157064",
+    "mp3-2a72926f1b2a1973559ecb53": "m6491",
+    "mp3-4fa8b7296f0aab6aa15fde40": "a1544494115",
+    "mp3-23a7e2c6d8645bc042653650": "a1544491232",
+    "mp3-9f732a6704127e4472569780": "m23497",
+    "mp3-59d085a2298a120dec6a9598": "a1524801260",
+    "mp3-356c9d4a38022781ba85c460": "z72335572",
+    "mp3-c884f9302d4bd39982b20b7d": "a1468058165",
+    "mp3-1f262acdf1ccb1df5ff64fcc": "m38259",
+    "mp3-8ba999634a867c8b57e82081": "m38247",
+    "mp3-332ff3f0863f41741f81c33e": "a1193701079",
+    "mp3-63bebd5f8bddef85cd69617a": "z7964062",
+    "mp3-20b4f0506a0b8b93bd324857": "a1193701079",
+    "mp3-3ebad3982719356d341b4f61": "m28535",
+    "mp3-56895cbc34fcc2ddd234e403": "m28562",
+    "mp3-9ab7a412fe1fba114a8e337e": "m28552",
+    "mp3-a116ac8447db8279879f61fa": "m2746001",
+    "mp3-6e0970178fde183cde1d67f4": "z665788",
+    "mp3-6094559c1a12f58ba35aa635": "a573962245",
+    "mp3-240504710ee09a53a1337408": "a573962245",
+    "mp3-359dfbe70b838b92feeb7b76": "a573962245",
+    "mp3-b553d3ac48f1dbccb7486e4f": "m3438282",
+    "mp3-03e676038f8935c18ebefcc3": "a1228741898",
+    "mp3-b5139a4e44c4ac1cd9e9be2b": "a1689238301",
+    "mp3-9289dbcbe3361cda457db9e5": "z182811182",
+    "mp3-4328fadab28fa3ca1cf0aa4a": "a1228741898",
+    "mp3-f8b3fe648256f235a983ae00": "z579783251",
+    "mp3-3c40d968235af76d3c6b160f": "m29773",
+    "mp3-d3e820e7fc1b356c1ad19160": "m180635491",
+    "mp3-f309e3517c6fc834d41b9bd1": "m29752",
+    "mp3-005128de2d052f1651d71106": "m29669",
+    "mp3-029d49096b32be596383dbd4": "a1440871397",
+    "mp3-1c142862f3ab80cb90e37503": "a1440871397",
+    "mp3-00300e1b85b16cb7a5d61a16": "a1440871397",
+    "mp3-0afc83f43653e061fd0bcddf": "m39483040",
+    "mp3-21657004dda0ca8f5fdff918": "m39483040",
+    "mp3-27694f6b26a38e50e0ca730d": "m39483040",
+    "mp3-2123e1d96f02043557270006": "m39483040",
+    "mp3-17df46d2bbad8d1489c8a7c9": "m36997221",
+    "mp3-f6eeb56c463f49823bbe217d": "m39483040",
+    "mp3-6aa0c65267bf623d3c632e91": "m39483040",
+    "mp3-f39cf3aeb3b36629d59aff90": "m35069014",
+    "mp3-5fd40d4a3c9659b9ceb4da6c": "m35069014",
+    "mp3-e3b5ef830bafbe4f8824c550": "m20339",
+    "mp3-753b906cd1c6c32d1ab2bc8e": "m3048030",
+    "mp3-b561f5063221674c67ba5c77": "m3048030",
+    "mp3-28fe16c1b814743287782e0d": "z8435726",
+    "mp3-eed08c1bd0bf8c16a5bf38f1": "m2975136",
+    "mp3-12de5465437edff4e101312a": "m13889",
+    "mp3-e85084bc4bcc754e0ff5b86d": "m2975136",
+    "mp3-0191f053fbe6bd25837dd70e": "a882945378",
+    "mp3-78479f79408519167ad32286": "a882945378",
+    "mp3-7288dac09964daeff04c61ba": "z77006962",
+    "mp3-977367b8c60c26a2d03cb703": "z14345648",
+    "mp3-c95587ee64f15e9ac5ac18e1": "z12753534",
+    "mp3-a955917756149c139f9f47e0": "m16954",
+    "mp3-738a9453216f123189c2ea15": "m16975",
+    "mp3-ec993b88805d0a8314a69c91": "m16967",
+    "mp3-6bae4e8a666f9e4e27f3f141": "m16978",
+    "mp3-22a8b403e2f639d98128cb90": "m16954",
+    "mp3-a7d4936b143e8e3b9c77163f": "m16978",
+    "mp3-e462abf6ef6027cb065d5f0a": "m16975",
+    "mp3-99476bc9f050831b7c1a1811": "m73914415",
+    "mp3-cd116ebe69e68a1b5241641c": "z8447093",
+    "mp3-05cf5efc4df34a8daaca9181": "m3075071",
+    "mp3-7440bcc461cce13e621ad1b7": "z6120368",
+    "mp3-decbc34b86d7a32da54011c2": "z104188",
+    "mp3-a415afd355e81c50d08366e2": "z6120368",
+    "mp3-557a45f2f0eeddbee811b160": "z12279688",
+    "mp3-23d3dd8e57bc63324f59dcb7": "m17081",
+    "mp3-479bec686d6bc917dc2119bd": "z7040437",
+    "mp3-39a5882ff44c7e73f83080fd": "z1603030",
+    "mp3-13753bc74bea8a60fcc4d7a4": "z1450093",
+    "mp3-30e800d11776f9772d717237": "z1450093",
+    "mp3-31389406eb8b57cb7e2bf5d6": "z1603030",
+    "mp3-b9d3e3c6fee91b0bbe4d9ccf": "m19298",
+    "mp3-7ede2dcf1b3969b05b91bd41": "m19318",
+    "mp3-610e4f13bac57ca29afe2fa9": "m19290",
+    "mp3-1afd1f41d5e1af82a7319d7d": "m19318",
+    "mp3-c6b42d8308ae7fbe7171d445": "m19315",
+    "mp3-1a5e3b2058316ab701350a68": "m2643348",
+    "mp3-b15c0392e7c3308f97e92f38": "a1560735414",
+    "mp3-1ac1636dd1948f8f1251924e": "a1560735414",
+    "mp3-98bc2019f3e2c79f2a630925": "m19322",
+    "mp3-eb208747a91b0621d212ec5c": "m2643077",
+    "mp3-9d0f69ce9a0e21db8b953e2c": "a1560735414",
+    "mp3-aa077688d0b7695799c6e3d6": "a1560735414",
+    "mp3-d4208c6e3e9757af6c8ae3bc": "a1560735414",
+    "mp3-8ec05d804e8dadaaa29121d7": "a1736994853",
+    "mp3-fa08f0c2c4f6a26409811b54": "a1736994853",
+    "mp3-32dbb2c2dc8d6659c784250b": "a1545553362",
+    "mp3-fa36b3bdb8adde9ef9c9a3ce": "z631839161",
+    "mp3-3d3efed74f1620b53bb2b0fa": "z416007627",
+    "mp3-92886ef83b54265a308e18c1": "a1631586213",
+    "mp3-ac144a1f4ba81a3cc6d3d4a9": "a1631586213",
+    "mp3-ff3dd37525c9f63da66b8126": "a1550026132",
+    "mp3-eaf9f96749f49f62e927e188": "m25405",
+    "mp3-b6f6347cadfc41f28c8774fe": "m25394",
+    "mp3-8a444206d348e258aee6a817": "m25421",
+    "mp3-62c84c1e72cfd734391230c9": "m25387",
+    "mp3-5210fc6c55cb1e81175ebc02": "m25405",
+    "mp3-05ada8e4fc7f8a001f30c509": "z7132577",
+    "mp3-c914a65a1bc0fc6137175e36": "a1040170924",
+    "mp3-9b8dff778d8d01c157f40c41": "z9146145",
+    "mp3-f13792741c1a1344f434b8c0": "a1040170924",
+    "mp3-5d138035825d1036195566bc": "z6041110",
+    "mp3-af2ec93a2614e4c8b617a4c1": "a482734112",
+    "mp3-90f673735fe18c04a8c6edb4": "z6041110",
+    "mp3-3d3a02590468d8a3f60ee44e": "m21257",
+    "mp3-7f57a808c4d801234da89768": "m21276",
+    "mp3-d0189b768b9c7a2098d7f4b6": "m21250",
+    "mp3-55ab2aa77bd91d2308c5e25e": "z11674708",
+    "mp3-40b4c1e055967f647aa911a1": "m21250",
+    "mp3-5abffbc33420cd163e81739d": "z215962322",
+    "mp3-ccddd63f9de085e7006c6e1f": "z215962322",
+    "mp3-68c027253d3968c3871da916": "z11674708",
+    "mp3-c97bfeaf36d0367db3edc25d": "z11674708",
+    "mp3-cbef545a45b3ad8abd2e07ca": "z215962322",
+    "mp3-de8a1ab288b16e0e931e963e": "m27581",
+    "mp3-71fda723ed184c4665c86c9e": "m27573",
+    "mp3-8b9b3b243faa610c44e0912e": "m27518",
+    "mp3-c04c1eb91f5958ed72b704ff": "z40146561",
+    "mp3-52de820efcc74fd95e050f32": "z40146561",
+    "mp3-d7cd024ada4549965d297031": "m27581",
+    "mp3-baa9026de8342adf7d348a82": "z21786361",
+    "mp3-677776ab79a29827b8b2ff7c": "z40146561",
+    "mp3-5f59b31cb018172a951ca629": "m19243",
+    "mp3-b6881340d72488d00771b776": "z64341122",
+    "mp3-41f2bf48daa067c1c34b1af6": "m19243",
+    "mp3-4642230fcca8840173464599": "m19265",
+    "mp3-5b0259f0906abefe632c41cd": "m19316",
+    "mp3-ee986b57109f63cbc32fa0ec": "m19234",
+    "mp3-54e82bddeef88b7c7f906b5a": "z54496412",
+    "mp3-b68015ef2d5cd650c5bae58e": "m19105",
+    "mp3-fcbefdd966b97c2bdc7a6f9e": "m34222",
+    "mp3-4cb8021dd3f549c4d6220eb6": "m34257",
+    "mp3-40d5c3ef2877d747a1377e97": "m35413319",
+    "mp3-a6d0d112a78400ca520496f8": "m34272",
+    "mp3-7696c0cd8446ead9b2511e1c": "m34222",
+    "mp3-9e0d7d80aa3f1538af1321f4": "m34250",
+    "mp3-4f0a5d96618b02a5a4d8da81": "m34250",
+    "mp3-100b00fb08d6add66e652c7d": "m34273",
+    "mp3-6450b803bedf4149b9c34952": "z125608742",
+    "mp3-dc7087d98c47ef687aa5a0f6": "z63571272",
+    "mp3-7a07c9b503e10a4085405a5a": "z68346981",
+    "mp3-77f9bf1472f5f5198845420f": "z68346981",
+    "mp3-905ac2a0ccf19499e2697af6": "z77648602",
+    "mp3-53feab73e717402ba9602ebe": "z5668261",
+    "mp3-5995a4d2ccc49ec01fcb9452": "z68346981",
+    "mp3-f437490342141dbd42248879": "z5668261",
+    "mp3-9e44fc5eb61e105b2966430b": "z268731422",
+    "mp3-44f7c0e3de42216d230d2f9b": "m2569272",
+    "mp3-e552bcb400ab1b00f8563294": "m2263157",
+    "mp3-f142144887fb196133b2d558": "z10244008",
+    "mp3-b5a5edd458666af117e28459": "z236529752",
+    "mp3-9e03a6dca69b9605c39d74f1": "z65498462",
+    "mp3-9d34e5fc443a4ddcf7283c6a": "z8471239",
+    "mp3-2229695a2e1e81ae237e11d8": "z8380534",
+    "mp3-f5cca37db7d3101f1cd1c9d4": "z124797",
+    "mp3-292dd08c75d2f25f6d2f308c": "z124797",
+    "mp3-9d5e937f5cc0acda610d6018": "m25436",
+    "mp3-f7b43ffbaccd6030e1d4a884": "m37548020"
+  }
+}

@@ -710,7 +710,9 @@ input[type='range'] {
   padding: 22px;
 }
 .modal h2 {
-  font-size: 21px;
+  font-size: clamp(19px, 2vw, 21px);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .modal header {
@@ -974,6 +976,7 @@ input[type='range'] {
     position: relative;
     width: 44px;
     min-width: 44px;
+    justify-content: center;
     padding-inline: 0;
     border-radius: 50%;
   }
@@ -990,7 +993,9 @@ input[type='range'] {
     white-space: nowrap;
     background: #17151acc;
     color: white;
-    font: 500 12px/1.5 system-ui, sans-serif;
+    font:
+      500 12px/1.5 system-ui,
+      sans-serif;
     padding: 5px 10px;
     border-radius: 8px;
     opacity: 0;
@@ -1013,5 +1018,7 @@ input[type='range'] {
   background: #17151aee;
   color: white;
   padding: 5px 10px;
-  font: 500 12px/1.5 system-ui, sans-serif;
+  font:
+    500 12px/1.5 system-ui,
+    sans-serif;
 }

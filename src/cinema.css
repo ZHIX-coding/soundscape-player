@@ -259,7 +259,9 @@
 .cinema-reading .cinema-words {
   opacity: 1;
   transform: none;
-  transition-delay: 0.12s;
+  transition:
+    opacity 110ms ease-out,
+    transform 380ms var(--scene-ease);
 }
 .chapter-menu {
   position: relative;
@@ -402,7 +404,7 @@ body:has(.layout-cinema) .now-dock .play {
 }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .layout-cinema .now-header {
-    inset-block-start: 3px;
+    inset-block-start: max(3px, env(safe-area-inset-top));
     padding-bottom: 0;
   }
   .cinema-stage {
@@ -443,7 +445,7 @@ body:has(.layout-cinema) .now-dock .play {
   }
   body:has(.layout-cinema) .now-dock {
     display: flex;
-    bottom: 4px;
+    bottom: max(4px, env(safe-area-inset-bottom));
     flex-direction: row;
     padding: 0 10px;
   }

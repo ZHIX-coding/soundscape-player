@@ -1,7 +1,9 @@
 <script setup>
+import ReorderGrip from './ReorderGrip.vue'
 import { ref, computed, inject, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import {
+  BookmarkPlus,
   SkipBack,
   SkipForward,
   Play,
@@ -9,10 +11,12 @@ import {
   Volume2,
   VolumeX,
   Keyboard,
+  PictureInPicture2,
   ListMusic,
   PanelsTopLeft,
   ChevronUp,
   Repeat,
+  ListOrdered,
   Shuffle,
   Repeat1,
   X,
@@ -22,17 +26,45 @@ import {
   SlidersHorizontal,
 } from 'lucide-vue-next'
 import { playerFromQueue, queueFromPlayer, queueLocation } from '../browseOrigin'
-import { usePlayer } from '../stores/music'
+import { useMusic, usePlayer } from '../stores/music'
 import { lyricAt } from '../data/lrc'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import Modal from './Modal.vue'
+import { useFloatingBall } from '../stores/floatingBall'
 import HomeFloatingDock from './HomeFloatingDock.vue'
 defineProps({ compact: Boolean, nowPlaying: Boolean })
 const route = useRoute()
+const fb = useFloatingBall()
 const p = usePlayer(),
   openShortcuts = inject('openShortcuts', () => {}),
   panel = ref('')
+function togglePipFromSettings() {
+  panel.value = ''
+  fb.triggerFromButton()
+}
+const music = useMusic()
+const savedQueue = ref(null)
+const savedName = computed(
+  () =>
+    savedQueue.value &&
+    music.lists.find(
+      (item) =>
+        item.id === savedQueue.value &&
+        item.songIds.length === p.queue.length &&
+        item.songIds.every((key, i) => key === p.queue[i]),
+    )?.name,
+)
+function saveQueue() {
+  if (savedName.value || !p.queue.length) return
+  const base = '听歌记录 ' + new Date().toLocaleDateString('zh-CN')
+  const names = new Set(music.lists.map((item) => item.name))
+  let name = base
+  for (let i = 2; names.has(name); i++) name = base + ' · ' + i
+  const error = music.putList(null, name, '', '', p.queue)
+  if (error) return music.notify(error)
+  savedQueue.value = music.lists.at(-1).id
+}
 const preview = ref(null)
 function previewSeek(event) {
   const range = event.currentTarget.getBoundingClientRect()
@@ -198,6 +230,7 @@ function cycle() {
         <button class="icon wide-only" :aria-label="p.mode" data-hint @click="cycle">
           <Shuffle v-if="p.mode === '随机播放'" />
           <Repeat1 v-else-if="p.mode === '单曲循环'" />
+          <ListOrdered v-else-if="p.mode === '顺序播放'" />
           <Repeat v-else />
         </button>
         <button class="icon wide-only" aria-label="音量" data-hint @click="panel = '音量'">
@@ -212,6 +245,19 @@ function cycle() {
           @click="openShortcuts"
         >
           <Keyboard />
+        </button>
+        <button
+          v-if="fb.pipSupported"
+          class="icon wide-only dock-pip-btn"
+          data-pip-toggle
+          data-hint
+          :class="{ 'is-pip-live': fb.pipActive }"
+          :aria-label="fb.pipActive ? '收回桌面置顶悬浮窗' : '桌面置顶悬浮窗'"
+          :aria-expanded="fb.confirmingPip"
+          :aria-pressed="fb.pipActive"
+          @click="fb.triggerFromButton"
+        >
+          <PictureInPicture2 />
         </button>
         <button class="icon" aria-label="队列列表" data-hint @click="panel = '列表'">
           <ListMusic />
@@ -246,6 +292,16 @@ function cycle() {
     </template>
     <template v-if="panel === '列表' && !confirmingClear && queuedTracks.length" #header-actions>
       <button
+        type="button"
+        class="icon"
+        data-hint
+        :aria-label="savedName ? '已保存为歌单' : '保存队列为歌单'"
+        :disabled="!!savedName"
+        @click="saveQueue"
+      >
+        <BookmarkPlus :fill="savedName ? 'currentColor' : 'none'" />
+      </button>
+      <button
         class="icon"
         type="button"
         aria-label="定位当前曲目"
@@ -266,6 +322,17 @@ function cycle() {
         aria-label="调节音量"
       />
     </label>
+    <div v-if="panel === '播放设置' && fb.pipSupported" class="pip-setting-row">
+      <span>桌面悬浮窗</span>
+      <button
+        type="button"
+        class="pill"
+        data-pip-toggle
+        @click="togglePipFromSettings"
+      >
+        {{ fb.pipActive ? '收回小窗' : '开启小窗' }}
+      </button>
+    </div>
     <label v-if="panel === '播放设置'">
       播放模式
       <select v-model="p.mode">
@@ -305,6 +372,16 @@ function cycle() {
           </RouterLink>
         </div>
         <template v-else>
+          <div v-if="savedName" role="status" class="queue-origin">已保存至「{{ savedName }}」</div>
+          <div v-else-if="p.source || p.interruption" class="queue-origin">
+            {{
+              p.interruption
+                ? p.pending.length
+                  ? '搜索试听 · 接下来播放插播曲目'
+                  : '搜索试听 · 结束后续播原曲'
+                : '来自' + p.source
+            }}
+          </div>
           <label class="mobile-seek">
             进度 {{ time(p.position) }}
             <input
@@ -328,6 +405,7 @@ function cycle() {
               :data-track-id="song.id"
               :class="{ current: p.id === song.id }"
             >
+              <ReorderGrip v-if="queuedTracks.length > 1" @move="p.move(song.id, $event)" />
               <button
                 class="menu-item track"
                 :aria-current="p.id === song.id ? 'true' : undefined"
@@ -338,6 +416,15 @@ function cycle() {
                   <b>{{ song.title }}</b>
                   <small>{{ p.id === song.id ? '当前曲目 · ' : '' }}{{ song.artist }}</small>
                 </span>
+              </button>
+              <button
+                v-if="p.pending.includes(song.id)"
+                class="pending-cancel"
+                :aria-label="'取消插播 ' + song.title"
+                data-hint
+                @click="p.cancelNext(song.id)"
+              >
+                {{ p.pending[0] === song.id ? '下一首' : '插播' }} ×
               </button>
               <button
                 class="icon"

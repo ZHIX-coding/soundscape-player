@@ -37,7 +37,7 @@ const visible = computed(() =>
     :style="{ '--wall-phrase-motion': duration }"
     aria-label="当前歌词"
   >
-    <InterludeCue :visible="!!gap" announce />
+    <InterludeCue :visible="!!gap" :outro="gap?.end === Infinity" announce />
     <p
       v-for="line in visible"
       :key="line.start + ':' + line.text"
@@ -50,7 +50,11 @@ const visible = computed(() =>
       :data-long="[...line.text].length > 24 || undefined"
       :aria-hidden="gap || line !== current || undefined"
     >
-      <LyricWords :line="line" :word-index="wordIndex" :timed="line === current && singing" />
+      <LyricWords
+        :line="line"
+        :word-index="line === current ? wordIndex : -1"
+        :timed="line === current && singing"
+      />
     </p>
   </div>
 </template>

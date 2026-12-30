@@ -148,7 +148,7 @@ dialog.modal.display-panel::backdrop {
   background: radial-gradient(ellipse, #090b1699, #09091455);
 }
 .view-screen .point-veil {
-  opacity: 0.9;
+  opacity: 0.48;
 }
 .view-screen .art-surface {
   position: absolute;
@@ -307,6 +307,31 @@ dialog.modal.display-panel::backdrop {
   }
 }
 
+.sync-scope {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.sync-scope button {
+  font-size: 12px;
+  border-radius: 20px;
+  color: #ffffffb8;
+  padding: 5px 10px;
+}
+.sync-scope button:hover {
+  background: #ffffff17;
+}
+.sync-scope button[aria-pressed='true'] {
+  background: #ffffff29;
+  color: white;
+}
+.sync-scope small {
+  margin-left: auto;
+  color: #ffffffab;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 .sync-adjust {
   display: grid;
   grid-template-columns: 1fr auto 74px auto;
@@ -339,5 +364,52 @@ dialog.modal.display-panel::backdrop {
   .display-panel *:after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .view-screen:not(.reduce-motion) .view-lines > span {
+    transition:
+      opacity 270ms ease,
+      transform 360ms ease;
+  }
+  .view-screen:not(.reduce-motion) .view-cover {
+    transition:
+      width 380ms ease,
+      top 380ms ease,
+      left 380ms ease,
+      opacity 240ms ease;
+  }
+  .view-screen:not(.reduce-motion) .view-lines {
+    transition:
+      left 340ms ease,
+      right 340ms ease;
+  }
+}
+
+.view-lines .lead:has(.lyric-caption) {
+  -webkit-line-clamp: 4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .view-screen:not(.reduce-motion) :is(.preview-wash-enter-active, .preview-wash-leave-active) {
+    transition: opacity 420ms ease;
+  }
+  .view-screen:not(.reduce-motion) :is(.preview-layer-enter-active, .preview-layer-leave-active) {
+    transition:
+      opacity 280ms ease,
+      translate 340ms cubic-bezier(0.2, 0.7, 0.25, 1);
+  }
+  .preview-wash-enter-from,
+  .preview-wash-leave-to,
+  .preview-layer-enter-from,
+  .preview-layer-leave-to {
+    opacity: 0;
+  }
+  .preview-layer-enter-from {
+    translate: 0 2%;
+  }
+  .preview-layer-leave-to {
+    translate: 0 -2%;
   }
 }

@@ -1,14 +1,19 @@
 <script setup>
 import { computed, provide, ref } from 'vue'
-import { SkipForward, Disc3, Music2, MicVocal, ListMusic } from 'lucide-vue-next'
+import { Disc3, Music2, MicVocal, ListMusic } from 'lucide-vue-next'
 import { usePlayer } from '../stores/music'
 import { lyricTimelineKey, useLyricTimeline } from '../useLyricTimeline'
 import { time } from '../persistence'
 import { vHorizontalSwipe } from '../horizontalSwipe'
 import PointVeil from './PointVeil.vue'
+import InstrumentalCue from './InstrumentalCue.vue'
 import LyricsPanel from './LyricsPanel.vue'
 
-defineProps({ effect: { type: String, default: 'cinema' } })
+defineProps({
+  sleeve: { type: String, default: '' },
+  backdrop: { type: String, required: true },
+  effect: { type: String, default: 'cinema' },
+})
 const player = usePlayer()
 const chapterMenu = ref(null)
 const panel = ref(null)
@@ -24,6 +29,10 @@ const phase = computed(() => {
 })
 const reading = computed(
   () => panel.value?.browsing || phase.value === 'voice' || phase.value === 'text',
+)
+// Return the record to its sleeve before the vocal cue, using the existing timeline.
+const instrumental = computed(
+  () => !reading.value && (phase.value === 'break' || phase.value === 'outro'),
 )
 const chapterOptions = computed(() => {
   if (firstVoice.value == null) return []
@@ -54,6 +63,7 @@ function go(at) {
 defineExpose({
   browsing: computed(() => !!panel.value?.browsing),
   resume: () => panel.value?.resume(),
+  scrollLyrics: (delta, mode) => panel.value?.scrollLyrics(delta, mode),
   openBrowse: () => panel.value?.openBrowse(),
   toggleBrowse: () => panel.value?.toggleBrowse(),
 })
@@ -62,10 +72,15 @@ defineExpose({
 <template>
   <div
     class="cinema"
-    :class="{ 'cinema-reading': reading, 'cinema-spinning': player.playing }"
+    :class="{
+      'cinema-reading': reading,
+      'cinema-spinning': player.playing,
+      'cinema-instrumental': instrumental,
+    }"
     :data-phase="phase"
+    :data-returning="(upcoming !== null && !panel?.browsing) || undefined"
   >
-    <PointVeil v-if="effect === 'perspective'" />
+    <PointVeil v-if="effect === 'perspective' && backdrop === 'color'" />
     <div
       v-horizontal-swipe="{ step: player.step, enabled: () => player.queue.length > 1 }"
       class="cinema-stage"
@@ -79,7 +94,7 @@ defineExpose({
         </div>
         <div class="cinema-sleeve">
           <Transition name="sleeve-turn">
-            <img :key="song.cover" :src="song.cover" alt="" draggable="false" />
+            <img :key="sleeve" :src="sleeve || undefined" alt="" draggable="false" />
           </Transition>
         </div>
       </div>
@@ -99,24 +114,14 @@ defineExpose({
         </span>
         <h1 :title="song.title">{{ song.title }}</h1>
         <p>{{ song.artist }}</p>
-        <button v-if="voiceCue" class="voice-cue" aria-label="跳过器乐段" @click="go(voiceCue)">
-          <svg viewBox="0 0 32 32" aria-hidden="true">
-            <circle cx="16" cy="16" r="14" />
-            <circle
-              cx="16"
-              cy="16"
-              r="14"
-              pathLength="1"
-              stroke-dasharray="1"
-              :stroke-dashoffset="
-                Math.max(0, (voiceCue - player.position) / (voiceCue - (gap?.start ?? 0)))
-              "
-            />
-          </svg>
-          <SkipForward :size="13" />
-          跳过{{ phase === 'intro' ? '前奏' : '间奏' }}
-          <small>{{ time(Math.max(0, Math.ceil(voiceCue - player.position))) }}</small>
-        </button>
+        <InstrumentalCue
+          v-if="voiceCue || (instrumental && phase === 'outro')"
+          compact
+          :phase="phase"
+          :start="gap?.start ?? 0"
+          :at="voiceCue ?? player.duration"
+          @skip="go"
+        />
       </div>
       <div v-if="lines.length || song.plainLyrics" class="cinema-words" :inert="!reading">
         <LyricsPanel v-if="lines.length" ref="panel" immersive :layout="effect" />

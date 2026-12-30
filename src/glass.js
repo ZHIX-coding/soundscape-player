@@ -14,13 +14,13 @@ void main(){
   float a=fract(lane)-.5;
   float id=floor(lane);
   float edge=smoothstep(.02,.52,abs(uv.x-.5));
-  float strength=.48+.52*edge;
+  float strength=.14+.86*edge;
   float slope=sin(a*3.05);
   float wave=sin(id*.27+t+uv.y*2.)*.6+sin(id*.79-t*.8)*.25+sin(id*2.4)*.15;
   vec2 loc=(uv-.5)*(.86+.022*sin(t*.57));
   loc+=vec2(.026*sin(t*.72),.026*cos(t*.61));
   loc.x+=strength*(.78*slope/ridges+.009*wave);
-  loc.y+=strength*(wave*.063+slope*.018*cos(t+id*.34));
+  loc.y+=strength*(wave*.048+slope*.014*cos(t+id*.34));
   vec2 p=.5+loc*crop;
   vec2 blur=vec2(.003,.005)*crop;
   vec3 c=texture2D(art,p).rgb*.36;
@@ -29,8 +29,8 @@ void main(){
   float glint=pow(max(0.,cos((a+.31+.055*sin(t+uv.y*3.))*5.)),13.);
   float seam=smoothstep(.38,.5,abs(a));
   float light=.5+.5*sin(uv.x*7.+t-uv.y*4.);
-  c*=1.-.22*seam-.12*slope;
-  c+=vec3(.85,.94,1.)*glint*(.027+.105*light)*strength;
+  c*=1.-strength*(.16*seam+.09*slope);
+  c+=vec3(.85,.94,1.)*glint*(.018+.084*light)*strength;
   c=mix(c,c*vec3(.90,.94,1.),.45*edge);
   float grain=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233)))*43758.5453);
   gl_FragColor=vec4(c+(grain-.5)*.026,1.);
@@ -100,14 +100,18 @@ export function glassRenderer(canvas, img) {
   return {
     dispose,
     resize(w, h) {
-      const ratio = Math.min(1.25, 1600 / w, 1080 / h)
-      canvas.width = Math.round(w * ratio)
-      canvas.height = Math.round(h * ratio)
+      const ratio = Math.min(1.25, 1440 / w, 1080 / h, Math.sqrt(1100000 / (w * h)))
+      const width = Math.round(w * ratio),
+        height = Math.round(h * ratio)
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+      }
       gl.viewport(0, 0, canvas.width, canvas.height)
       const aspect = w / h / (img.naturalWidth / img.naturalHeight)
       gl.uniform2f(size, canvas.width, canvas.height)
       gl.uniform2f(crop, Math.min(1, aspect), Math.min(1, 1 / aspect))
-      gl.uniform1f(ridges, Math.max(32, Math.min(88, 52 * Math.sqrt(w / h))))
+      gl.uniform1f(ridges, Math.max(22, Math.min(62, 37 * Math.sqrt(w / h))))
     },
     draw(time) {
       gl.uniform1f(clock, time)

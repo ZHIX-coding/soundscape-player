@@ -1,14 +1,18 @@
 <script setup>
 import { onMounted, onBeforeUnmount, computed, provide, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAppearance } from './stores/appearance'
 import { read, save } from './persistence'
+import { catalogNotice } from './data/remote'
 import HomeTopBar from './components/HomeTopBar.vue'
+import FloatingBall from './components/FloatingBall.vue'
 import GlobalPlayer from './components/GlobalPlayer.vue'
 import ShortcutHelp from './components/ShortcutHelp.vue'
 import { installMediaSession, installPlaybackShortcuts } from './mediaControls'
 import { useMusic, usePlayer } from './stores/music'
 const m = useMusic(),
   player = usePlayer(),
+  appearance = useAppearance(),
   route = useRoute(),
   helpOpen = ref(false),
   searches = reactive(new Map()),
@@ -17,6 +21,25 @@ const m = useMusic(),
     set: (value) => searches.set(route.path, value),
   }),
   field = ref(null)
+// Only the submitted discovery query survives a reload in this tab.
+const queryKey = 'soundscape.v1.discoveryQuery'
+try {
+  const saved = sessionStorage.getItem(queryKey)
+  if (saved) searches.set('/library', saved)
+} catch {
+  // Storage may be blocked in a private browser.
+}
+watch(
+  () => searches.get('/library'),
+  (query) => {
+    try {
+      if (query) sessionStorage.setItem(queryKey, query)
+      else sessionStorage.removeItem(queryKey)
+    } catch {
+      // The in-memory search remains available.
+    }
+  },
+)
 provide('search', search)
 provide('focusSearch', () => field.value?.focusSearch())
 function clearSearch() {
@@ -79,6 +102,7 @@ function dismissLayer(event) {
 let disposeMedia = () => {}
 let disposeShortcuts = () => {}
 onMounted(() => {
+  if (catalogNotice.value && player.song && !m.message) m.notify(catalogNotice.value)
   document.addEventListener('keydown', dismissLayer)
   disposeMedia = installMediaSession(player)
   disposeShortcuts = installPlaybackShortcuts({ player, music: m, helpOpen })
@@ -100,6 +124,7 @@ onBeforeUnmount(() => {
   />
   <main
     id="main-content"
+    :data-reduced="appearance.reduceMotion || undefined"
     ref="main"
     :class="{ 'wall-main': route.path === '/queue', 'home-main': browsing }"
     tabindex="-1"
@@ -111,6 +136,7 @@ onBeforeUnmount(() => {
     </p>
   </main>
   <GlobalPlayer :compact="route.path === '/queue'" :now-playing="route.path === '/player'" />
+  <FloatingBall />
   <ShortcutHelp v-if="helpOpen" @close="helpOpen = false" />
   <Transition>
     <div v-if="m.message" class="toast" role="status">{{ m.message }}</div>
