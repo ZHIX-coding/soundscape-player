@@ -10,11 +10,12 @@ export const useFloatingBall = defineStore('floatingBall', () => {
 
   const pipSupported =
     typeof window !== 'undefined' &&
-    (typeof window.documentPictureInPicture?.requestWindow === 'function' ||
-      (typeof document !== 'undefined' &&
-        document.pictureInPictureEnabled &&
-        typeof HTMLCanvasElement.prototype.captureStream === 'function' &&
-        typeof HTMLVideoElement.prototype.requestPictureInPicture === 'function'))
+    typeof document !== 'undefined' &&
+    Boolean(document.pictureInPictureEnabled) &&
+    typeof HTMLCanvasElement !== 'undefined' &&
+    typeof HTMLCanvasElement.prototype.captureStream === 'function' &&
+    typeof HTMLVideoElement !== 'undefined' &&
+    typeof HTMLVideoElement.prototype.requestPictureInPicture === 'function'
 
   let openPipHandler = null
   let closePipHandler = null

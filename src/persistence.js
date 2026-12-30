@@ -1,4 +1,6 @@
-import { backupKeys as SYNC_KEYS, validBackupEntry } from './backupSchema.js'
+import { backupKeys as SYNC_KEYS, isRecord, validBackupEntry } from './backupSchema.js'
+
+export { isRecord }
 const PREFIX = 'soundscape.v1.'
 
 let syncTimer
@@ -90,7 +92,12 @@ export function save(key, value) {
   }
 }
 
-export const isRecord = (v) => v && typeof v === 'object' && !Array.isArray(v)
+export function createId(prefix = '') {
+  const raw =
+    globalThis.crypto?.randomUUID?.() ??
+    Date.now().toString(36) + Math.random().toString(36).slice(2)
+  return prefix + raw
+}
 
 export function time(seconds) {
   const n = Math.max(0, Math.floor(Number(seconds) || 0))
