@@ -119,3 +119,68 @@ check('取消外部插播并保留手动排序，刷新后可继续取消', asyn
   await btn('取消插播 ' + songs[2].title)
   assert.deepEqual((await state('player')).queue, [ids[0], ids[1], ids[2], ids[4], ids[3]])
 })
+check('歌单写入失败时保留警告，空间恢复后可正常保存', async ({ p, btn, state }) => {
+  await p.addInitScript(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'soundscape.v1.collection' && window.blockCollection)
+        throw new DOMException('full', 'QuotaExceededError')
+      return write.call(this, key, value)
+    }
+  })
+  await p.goto(base + '#/my')
+  const create = async (name) => {
+    await btn('新建歌单')
+    await p.locator('form input[autofocus]').fill(name)
+    await btn('创建歌单')
+  }
+  await p.evaluate(() => (window.blockCollection = true))
+  await create('临时歌单')
+  await p.getByText('浏览器存储不可用，本次更改仅在当前页面保留').waitFor()
+  assert.equal((await state('collection')).lists.length, 1)
+  await p.evaluate(() => (window.blockCollection = false))
+  await create('恢复写入')
+  await p.getByText('已创建歌单').waitFor()
+  await p.reload()
+  await p.locator('.playlist-rail').waitFor()
+  assert.deepEqual((await state('collection')).lists.map((l) => l.name), ['mix', '临时歌单', '恢复写入'])
+  await p.evaluate(() => (window.blockCollection = true))
+  await btn('队列列表')
+  await btn('保存队列为歌单')
+  await p.getByText('歌单仅在当前页面保留', { exact: true }).waitFor()
+  assert.equal((await state('collection')).lists.length, 3)
+})
+
+check('移除插播曲原相邻项后，刷新并取消插播仍保留曲序', async ({ p, btn, state, insert }) => {
+  await p.goto(base)
+  await insert(2)
+  await btn('队列列表')
+  await p.locator('.queue-row').nth(3).getByRole('button', { name: '移出队列' }).click()
+  await p.reload()
+  await btn('队列列表')
+  await btn('取消插播 ' + songs[2].title)
+  assert.deepEqual((await state('player')).queue, [ids[0], ids[1], ids[2], ids[4]])
+})
+
+check('旧本地记录缺少歌手时，歌手页和搜索仍可访问', async ({ p, search }) => {
+  await p.goto(base)
+  await p.locator('.home-dock').waitFor()
+  await p.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open('soundscape-media')
+    req.onerror = () => reject(req.error)
+    req.onsuccess = () => {
+      const db = req.result
+      const tx = db.transaction('tracks', 'readwrite')
+      tx.objectStore('tracks').put({
+        id: 'local-legacy', file: new File(['fixture'], 'demo.mp3'), title: '旧版导入', duration: 12,
+      })
+      tx.oncomplete = () => { db.close(); resolve() }
+      tx.onabort = () => reject(tx.error)
+    }
+  }))
+  await p.reload()
+  await p.goto(base + '#/artists')
+  await p.locator('.artist-feature').waitFor()
+  await search('未知艺术家')
+  await p.getByText('未知艺术家', { exact: true }).first().waitFor()
+})

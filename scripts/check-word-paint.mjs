@@ -9,14 +9,20 @@ const song = songs.find((row) => row.title === 'Yellow')
 const lines = displayCues(parseLrc(song.lrc))
 const layouts = ['perspective', 'print', 'cut', 'cinema', 'poster', 'depth', 'single', 'split', 'static']
 const backgrounds = ['color', 'spectrum', 'album', 'cover', 'refraction']
+const combinations = layouts.flatMap((lyrics, i) => {
+  const styles = process.env.FULL_LYRIC_MATRIX === '1'
+    ? backgrounds
+    : [backgrounds[i % backgrounds.length]]
+  return styles.map((background) => ({ lyrics, background }))
+})
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' })
 try {
-  for (const [i, lyrics] of layouts.entries()) {
-    const background = backgrounds[i % backgrounds.length]
+  for (const { lyrics, background } of combinations) {
     const page = await browser.newPage()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(6000)
+    page.setDefaultNavigationTimeout(30000)
     await page.addInitScript(({ id, lyrics, background }) => {
       localStorage.setItem('soundscape.v1.player', JSON.stringify({ id, queue: [id] }))
       localStorage.setItem('soundscape.v1.appearance', JSON.stringify({ lyrics, background }))

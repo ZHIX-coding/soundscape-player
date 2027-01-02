@@ -50,6 +50,10 @@ const savedName = computed(
     savedQueue.value &&
     music.lists.find((item) => item.id === savedQueue.value && p.isSameQueue(item.songIds))?.name,
 )
+const saveQueueLabel = computed(() => {
+  if (!savedName.value) return '保存队列为歌单'
+  return music.collectionSaved ? '已保存为歌单' : '歌单仅在当前页面保留'
+})
 function saveQueue() {
   if (savedName.value || !p.queue.length) return
   const base = '听歌记录 ' + new Date().toLocaleDateString('zh-CN')
@@ -292,7 +296,7 @@ function cycle() {
         type="button"
         class="icon"
         data-hint
-        :aria-label="savedName ? '已保存为歌单' : '保存队列为歌单'"
+        :aria-label="saveQueueLabel"
         :disabled="!!savedName"
         @click="saveQueue"
       >
@@ -364,7 +368,9 @@ function cycle() {
           </RouterLink>
         </div>
         <template v-else>
-          <div v-if="savedName" role="status" class="queue-origin">已保存至「{{ savedName }}」</div>
+          <div v-if="savedName" role="status" class="queue-origin">
+            {{ music.collectionSaved ? '已保存至「' + savedName + '」' : saveQueueLabel }}
+          </div>
           <div v-else-if="p.source || p.interruption" class="queue-origin">
             {{
               p.interruption

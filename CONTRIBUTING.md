@@ -1,6 +1,6 @@
 # 开发、测试与提交
 
-[快速开始](README.md) · [架构与接口](docs/开发指南.md) · [团队记录](docs/团队与版本.md)
+[快速开始](README.md) · [架构与接口](docs/开发指南.md) · [团队记录](docs/团队与版本.md) · [实测记录](docs/阶段验收.md)
 
 ## 开始修改前
 
@@ -26,7 +26,32 @@ npm run dev
 - `npm test -- storage backup-api bundle` 只检查存储、备份接口和迁移包。名称取自脚本文件名，省去 `check-` 和 `.mjs`。
 - `npm test -- pip video-pip` 分别验证交互式悬浮窗和视频画中画。浏览器支持两者时，应用优先保留交互式小窗。
 
-测试入口会启动临时本地开发服务，禁用本机磁盘备份，并单独为固定素材启动测试服务。各项独立执行，结束时汇总失败项目并返回非零退出码。测试报告与截图保存在 `output/`，无需提交。
+测试入口会启动临时本地开发服务，禁用本机磁盘备份，并单独为固定素材启动测试服务。各项独立执行，结束时汇总失败项目并返回非零退出码。运行摘要输出到终端。部分测试会写入 `output/`，该目录不纳入 Git。需要留存日志时可使用下方命令。
+
+### 按改动选择回归范围
+
+[测试调度器](scripts/run-checks.mjs)发现 30 个测试脚本，另有一个独立的发行检查。以下各行可单独运行。命令中的名称与 `scripts/check-名称.mjs` 对应。
+
+```sh
+npm test -- integrated browser catalog artists albums
+npm test -- collections depth management local bundle
+npm test -- reliability storage backup-api queue-source continuity listening
+npm test -- lyric-sync word-paint lyric-gesture interlude passages
+npm test -- stage stage-effects performance mobile mobile-progress
+npm test -- media pip video-pip wall
+```
+
+`npm test` 会将子进程的 `PREVIEW_URL` 设为本次 Vite 开发服务的实际地址。固定素材的 `browser` 另开服务。若要验证刚构建的 `dist/`，请直接执行下节的 Node 脚本。
+
+PowerShell 下可单独记录回归输出。运行结束后核对退出码，勿将日志中的私人路径或本地数据直接提交。
+
+```powershell
+New-Item -ItemType Directory -Force output | Out-Null
+npm.cmd run check *> output/check.log
+$exitCode = $LASTEXITCODE
+Get-Content output/check.log -Tail 25
+if ($exitCode -ne 0) { throw "检查失败，退出码 $exitCode" }
+```
 
 ## 手动检查生产构建
 
@@ -47,27 +72,31 @@ node scripts/check-reliability.mjs
 node scripts/check-catalog.mjs
 node scripts/check-storage.mjs
 node scripts/check-pip.mjs
-node scripts/check-release.mjs
 node scripts/check-artists.mjs
 node scripts/check-stage.mjs
 node scripts/check-bundle.mjs
+node scripts/check-release.mjs
+Remove-Item Env:PREVIEW_URL
 ```
 
-| 脚本                                         | 检查重点                                                                               |
-| -------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [integrated](scripts/check-integrated.mjs)   | 浏览、播放、歌单、队列、本地入口                                                       |
-| [reliability](scripts/check-reliability.mjs) | 连续插播与取消、失效歌单链接、曲库缺失后恢复收藏、删除播放中的本地歌曲、手动排序和刷新 |
-| [catalog](scripts/check-catalog.mjs)         | 内置曲库风格、组合搜索排序、清除条件、异常记录和断网缓存                               |
-| [storage](scripts/check-storage.mjs)         | 模拟存储容量不足、损坏记录隔离与备份校验                                               |
-| [backup-api](scripts/check-backup-api.mjs) | 临时目录内测试备份读写、损坏保护、并发合并和恢复 |
-| [pip](scripts/check-pip.mjs) | 交互式小窗、切歌、队列、歌词和关闭恢复 |
-| [video-pip](scripts/check-video-pip.mjs) | 高清画布画中画、跨页保持、媒体会话切歌、权限拒绝与媒体轨道释放 |
-| [release](scripts/check-release.mjs)         | 核对 dist 资源、依赖声明及本机文件隔离，运行前先构建                                   |
-| [artists](scripts/check-artists.mjs)         | 关注、搜索、返回位置、六种宽度                                                         |
-| [stage](scripts/check-stage.mjs)             | 前奏、人声切换、歌词浏览、横竖屏                                                       |
-| [bundle](scripts/check-bundle.mjs)           | 损坏检测、曲序、手机尺寸重复导入                                                       |
+### 验证 45 组歌词和背景组合
 
-这些脚本使用独立浏览器上下文。部分断言依赖示例数据，替换正式曲库后应核对测试前提。预览使用构建产物，改动源码后须重新构建。
+保留上一步的生产预览服务，在新的 PowerShell 终端运行以下命令。默认的 [word-paint](scripts/check-word-paint.mjs) 只检查 9 组代表搭配，完整模式会执行 9 × 5 组，每组 5 个定位点。
+
+```powershell
+$env:PREVIEW_URL = 'http://127.0.0.1:4213/'
+$env:FULL_LYRIC_MATRIX = '1'
+try {
+  node scripts/check-word-paint.mjs
+  if ($LASTEXITCODE -ne 0) { throw '歌词组合检查失败' }
+} finally {
+  Remove-Item Env:FULL_LYRIC_MATRIX, Env:PREVIEW_URL
+}
+```
+
+macOS 或 Linux 可在仓库根目录执行 `PREVIEW_URL=http://127.0.0.1:4213/ FULL_LYRIC_MATRIX=1 node scripts/check-word-paint.mjs`。若只需要开发服务，设置 `FULL_LYRIC_MATRIX=1` 后运行 `npm test -- word-paint` 即可。
+
+定位通过后另跑 `npm test -- lyric-sync` 检查连续播放。两项测试分别依赖正式目录里的 Yellow 与《起风了》等指定曲目。遇到缺失条目，先核对曲库来源与测试前提。修改源码后重新构建，再检查生产预览。
 
 ## 固定素材浏览器回归
 

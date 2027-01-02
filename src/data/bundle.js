@@ -342,6 +342,7 @@ export async function buildMigrationZip({
             name: list.name,
             description: list.description || '',
             theme: list.theme || '',
+            pinned: list.pinned === true,
             songIds: [...list.songIds],
           })),
         }
@@ -672,6 +673,7 @@ export async function restoreBundleZip(
             name,
             description:
               typeof incoming.description === 'string' ? incoming.description.trim() : '',
+            pinned: incoming.pinned === true,
             theme: typeof incoming.theme === 'string' ? incoming.theme : '',
             songIds: validSongIds,
           })
@@ -681,29 +683,27 @@ export async function restoreBundleZip(
     }
   }
 
+  let unsaved = importCollection && isRecord(manifest.collection) && !music.collectionSaved
   if (importStats && isRecord(manifest.listenStats)) {
     if (isRecord(manifest.listenStats.listenCounts)) {
       const nextCounts = { ...player.listenCounts }
       for (const [rawId, count] of Object.entries(manifest.listenStats.listenCounts)) {
         const valid = resolveId(rawId)
         const num = Number(count) || 0
-        if (valid && num > 0) {
+        if (valid && Number.isFinite(num) && num > 0) {
           nextCounts[valid] = Math.max(Number(nextCounts[valid]) || 0, num)
         }
       }
       player.listenCounts = nextCounts
-      save('listenCounts', nextCounts)
+      if (!save('listenCounts', nextCounts)) unsaved = true
     }
     if (Array.isArray(manifest.listenStats.recent)) {
       const incomingRecent = manifest.listenStats.recent.map(resolveId).filter(Boolean)
-      const combinedRecent = [
-        ...incomingRecent,
-        ...player.recent.filter((id) => !incomingRecent.includes(id)),
-      ].slice(0, 80)
+      const combinedRecent = [...new Set([...incomingRecent, ...player.recent])].slice(0, 80)
       player.recent = combinedRecent
-      save('recentTracks', combinedRecent)
+      if (!save('recentTracks', combinedRecent)) unsaved = true
     }
   }
 
-  return { importedTracks, skippedTracks, mergedPlaylists }
+  return { importedTracks, skippedTracks, mergedPlaylists, unsaved }
 }

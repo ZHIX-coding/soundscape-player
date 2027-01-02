@@ -239,7 +239,7 @@ async function handleRestore() {
     if (res.skippedTracks) parts.push(`匹配已有曲目 ${res.skippedTracks} 首`)
     if (res.mergedPlaylists) parts.push(`同步 ${res.mergedPlaylists} 个歌单`)
     const summaryText = parts.length ? parts.join('，') : '已同步备份数据'
-    music.notify(summaryText)
+    music.notify(res.unsaved ? '浏览器存储不可用，部分恢复数据仅在当前页面保留' : summaryText)
     if (res.importedTracks) emit('restored')
     emit('close')
   } catch (e) {

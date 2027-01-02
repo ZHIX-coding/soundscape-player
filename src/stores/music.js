@@ -44,16 +44,22 @@ export const useMusic = defineStore('music', () => {
     clearTimeout(timeout)
     timeout = setTimeout(() => (message.value = ''), 3200)
   }
+  const collectionSaved = ref(true)
   watch(
     [favorites, lists],
     () => {
       const stored = unavailable.size
         ? lists.value.map((list) => ({ ...list, songIds: storedIds(list.id, list.songIds) }))
         : lists.value
-      if (
-        !save('collection', { favorites: storedIds('favorites', favorites.value), lists: stored })
-      )
-        notify('浏览器存储不可用，本次更改仅在当前页面保留')
+      collectionSaved.value = save('collection', {
+        favorites: storedIds('favorites', favorites.value),
+        lists: stored,
+      })
+      // Actions may post a success message after this synchronous watcher runs.
+      if (!collectionSaved.value)
+        queueMicrotask(() => {
+          if (!collectionSaved.value) notify('浏览器存储不可用，本次更改仅在当前页面保留')
+        })
     },
     { deep: true, flush: 'sync' },
   )
@@ -107,7 +113,7 @@ export const useMusic = defineStore('music', () => {
     p.songIds.push(songId)
     notify('已加入「' + p.name + '」')
   }
-  return { favorites, lists, message, notify, favorite, putList, pinList, moveList, add }
+  return { favorites, lists, collectionSaved, message, notify, favorite, putList, pinList, moveList, add }
 })
 export const usePlayer = defineStore('player', () => {
   const music = useMusic()
@@ -439,22 +445,43 @@ export const usePlayer = defineStore('player', () => {
     audio.load()
     persist()
   }
+  function originalOrder() {
+    // Undo pending moves in reverse insertion order. A neighbour may itself
+    // have moved since the original slot was recorded.
+    const original = [...queue.value]
+    for (const [moved, anchor] of [...priorSlots].reverse()) {
+      const index = original.indexOf(moved)
+      if (index < 0) continue
+      original.splice(index, 1)
+      if (anchor !== false) {
+        const at = original.indexOf(anchor)
+        original.splice(at < 0 ? original.length : at, 0, moved)
+      }
+    }
+    return original
+  }
+  function rebaseSlots(original) {
+    // Rebase the remaining moves so the next cancellation also works after reload.
+    const moved = new Set()
+    for (const pendingKey of priorSlots.keys()) {
+      const at = original.indexOf(pendingKey)
+      if (at >= 0)
+        priorSlots.set(pendingKey, original.slice(at + 1).find((k) => !moved.has(k)) ?? null)
+      moved.add(pendingKey)
+    }
+  }
+  function forgetSlots(removed) {
+    // If a saved neighbour disappears, restore against the next surviving track.
+    const lostAnchor = [...priorSlots.values()].some((anchor) => removed.has(anchor))
+    const original = lostAnchor && originalOrder().filter((id) => !removed.has(id))
+    for (const key of removed) priorSlots.delete(key)
+    if (original) rebaseSlots(original)
+  }
   function cancelNext(key) {
     if (!pending.value.includes(key)) return
     pending.value = pending.value.filter((k) => k !== key)
     if (priorSlots.has(key)) {
-      // Undo pending moves in reverse insertion order. A neighbour may itself
-      // have moved since the original slot was recorded.
-      const original = [...queue.value]
-      for (const [moved, anchor] of [...priorSlots].reverse()) {
-        const index = original.indexOf(moved)
-        if (index < 0) continue
-        original.splice(index, 1)
-        if (anchor !== false) {
-          const at = original.indexOf(anchor)
-          original.splice(at < 0 ? original.length : at, 0, moved)
-        }
-      }
+      const original = originalOrder()
       priorSlots.delete(key)
       const ids = queue.value.filter((k) => k !== key)
       const index = original.indexOf(key)
@@ -462,14 +489,7 @@ export const usePlayer = defineStore('player', () => {
         const next = original.slice(index + 1).find((k) => !priorSlots.has(k))
         ids.splice(next === undefined ? ids.length : ids.indexOf(next), 0, key)
       }
-      // Rebase the remaining moves so the next cancellation also works after reload.
-      const moved = new Set()
-      for (const pendingKey of priorSlots.keys()) {
-        const at = original.indexOf(pendingKey)
-        if (at >= 0)
-          priorSlots.set(pendingKey, original.slice(at + 1).find((k) => !moved.has(k)) ?? null)
-        moved.add(pendingKey)
-      }
+      rebaseSlots(original)
       queue.value = ids
     }
     persist()
@@ -550,7 +570,7 @@ export const usePlayer = defineStore('player', () => {
       music.notify('请先切换当前曲目')
       return
     }
-    priorSlots.delete(key)
+    forgetSlots(new Set([key]))
     if (interruption.value?.id === key) interruption.value = null
     heardRound.delete(key)
     forward = forward.filter((k) => k !== key)

@@ -5,7 +5,7 @@ import { usePlayer } from './stores/music'
 
 export const lyricTimelineKey = Symbol('lyric timeline')
 
-// Media time can be rounded to microseconds after a seek.
+// A paused seek can settle just below its target. Never advance a running clock.
 const clockTolerance = 0.001
 const leadIn = 1
 
@@ -73,7 +73,7 @@ export function useLyricTimeline() {
     follow()
   }
   function follow() {
-    const time = player.mediaTime() + clockTolerance
+    const time = player.mediaTime() + (player.playing ? 0 : clockTolerance)
     if (time < lastTime || lastTime < 0 || time >= nextBoundary) update(time)
     lastTime = time
     if (player.playing && !document.hidden && Number.isFinite(nextBoundary))

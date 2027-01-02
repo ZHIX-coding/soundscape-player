@@ -38,10 +38,18 @@ function database() {
 }
 function materialize(record) {
   const { file, image, ...meta } = record
+  // Older IndexedDB entries may predate the required display fields.
+  const fileName = file.name || meta.fileName
+  const title = typeof meta.title === 'string' && meta.title.trim()
+    ? meta.title
+    : String(fileName || '').replace(/\.[^.]+$/, '') || '未命名曲目'
   return {
     ...meta,
     lyrics: validLyrics(meta.lyrics) ? meta.lyrics : [],
-    fileName: file.name ?? meta.fileName,
+    fileName,
+    title,
+    artist: typeof meta.artist === 'string' && meta.artist.trim() ? meta.artist : '未知艺术家',
+    english: typeof meta.english === 'string' ? meta.english : title,
     fileSize: file.size,
     audio: URL.createObjectURL(file),
     cover:
